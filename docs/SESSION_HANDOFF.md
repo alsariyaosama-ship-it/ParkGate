@@ -9,7 +9,7 @@
 
 | Field | Value |
 |---|---|
-| Last updated | 2026-11-22 |
+| Last updated | 2026-12-01 |
 | Last session | S44 — R9.3, R9.5 (PR #26); F9 city and optional phone (PR #27); F10 entry receipt on `phase/f10-entry-receipt` |
 | Current phase | F9 and F10 done (T9.4 cloud sync paused with the web). Next: production rollout of the desktop app. Web work is paused (Osama, 2026-11-20) |
 | Working branch | `phase/f10-entry-receipt` on `phase/f9-visitor-city` on `phase/r9-docs`: merge PR #26, then #27, then the F10 PR |
@@ -124,16 +124,11 @@ Run sessions on the dev machine (`claude` in `C:\dev\ParkGate`), not from the cl
 
 **S44 (2026-11-20):** R9.3 `AGENTS.md` (five production projects with `ParkGate.SyncAgent`; UI tests live in `ParkGate.ArchitectureTests`; the web test command was left out on Osama's request). R9.5 this handoff. R9 PR opened (`phase/r9-docs` → `main`, docs only).
 
-**Next, in order:**
-1. Osama reviews and merges PR #26 (R9 docs), then PR #27 (F9 city, optional phone), then the F10 PR (entry receipt). Apply both migrations and run TC-40 and TC-41 (TC-41 on the real 80 mm printer).
-2. **Rebuild the installer from `main`** (`scripts\build-installer.ps1`). The S40 build of 1.1.0 lacks T8.7 (tab-control crash at 125 %), F8 card patterns and R6.5; do not ship it.
-3. **Production rollout**, following `docs/DEPLOYMENT.md`: server mode on the real server (SQL Server Express, `Setup-ProductionDatabase.ps1` for migrations and `parkgate_app`, §3–§4), then one desk (§5, network must be Private), first-run admin (§6), readiness check (§7). Upgrading an existing 1.0.0 install: §10. Backups: `scripts\backup.ps1` as Administrator (§9).
-4. **Before opening to visitors:** set each organization's entry days in «الجهات» (all days allowed by default), enable gifts per organization where needed, and run the manual tests on the real machines: TC-36..TC-39, TC-32 (1366×768), TC-38 (125 %), TC-20 (Cairo missing), the R7.12 slips on the 80 mm printer.
-5. Collect trial feedback; each problem becomes a `fix/<name>` branch with a failing test first.
-
-**F9 (S44, Osama 2026-11-22):** phone optional (BR-15), optional city from a seeded `Cities` table (BR-32, 57 cities: his 16 first in his order, then the rest of the centre and west plus Sabha alphabetically; the 41 after Janzour were chosen by the agent, ask Osama to check). City box: `SearchableComboBox` (contains match, `ArabicSearchText` ignores hamza / ta marbuta / alef maqsura). `CityId` is excluded from the cloud outbox until the web has it (T9.4). Verified in a real window with typed keys (scratch probe), not yet at 125 % or by Osama.
-
-**F10 (S44, Osama 2026-11-22):** entry receipt printed silently on every granted desk entry and override (BR-33): total persons in 26 pt (infants = companion-limit-exempt categories are not counted), «صاحب البطاقة + …», breakdown, time, desk, `ReceiptNo` (identity, denied attempts also take numbers, so printed numbers have gaps). Setting `Entry.PrintEntryReceipt` (default on, not seeded). Print failure only adds «تعذّرت طباعة الواصل» to the banner. Printing is synchronous on the UI thread; a hung spooler could stall the desk briefly. Rendered through `PreviewPrintController` and checked by eye; not yet printed on paper.
+**Next, in order (2026-12-01):**
+1. PRs #26, #27, #28 are merged. Osama merges **PR #29** (`release/1.2.0`: version 1.2.0 and the upgrade guide).
+2. **Installer built:** `dist\installer\ParkGate_Setup_v1.2.0.exe` (113.5 MB, from `333ebe2`, client and Sync Agent report 1.2.0). The migration bundle was applied to a scratch LocalDB database (all migrations through `AddEntryReceiptNo`, 57 cities) and the database was dropped. Not yet run on a database that already has 1.0.0 data.
+3. **Production upgrade from 1.0.0** (Osama's answer, 2026-12-01): follow `docs/DEPLOYMENT.md` §10 — backup first, server mode, then each desk (connection to `parkgate_app`), make the 80 mm thermal printer the Windows default printer on each desk, then §10.6 checks. Sync and web steps (§10.3, §10.5) are optional while the web is paused.
+4. After the upgrade: set each organization's entry days, run TC-40 and TC-41 on the real desks, and collect trial feedback (each problem = `fix/<name>` with a failing test first).
 
 ## Known issues (as of 1.1.0)
 
