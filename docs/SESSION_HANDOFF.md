@@ -127,6 +127,7 @@ Run sessions on the dev machine (`claude` in `C:\dev\ParkGate`), not from the cl
 **Next, in order (2026-12-01):**
 1. PRs #26, #27, #28 are merged. Osama merges **PR #29** (`release/1.2.0`: version 1.2.0 and the upgrade guide).
 2. **Installer built:** `dist\installer\ParkGate_Setup_v1.2.0.exe` (113.5 MB, from `333ebe2`, client and Sync Agent report 1.2.0). The migration bundle was applied to a scratch LocalDB database (all migrations through `AddEntryReceiptNo`, 57 cities) and the database was dropped. Not yet run on a database that already has 1.0.0 data.
+3. **2026-12-01 incident:** the first production run stopped on `AdoptEntryCards` (1.0.0 had created the entry-card tables itself). Fixed in `842f163` (ADR-031, Proposed): the installer no longer migrates; run `scripts/Update-Database.ps1` (backup, move 1.0.0 entry-card objects to `legacy_v100`, migrations), then `Setup-ProductionDatabase.ps1`. Installer rebuilt at 15:50 with the script. Old QR entry cards must be issued again.
 3. **Production upgrade from 1.0.0** (Osama's answer, 2026-12-01): follow `docs/DEPLOYMENT.md` §10 — backup first, server mode, then each desk (connection to `parkgate_app`), make the 80 mm thermal printer the Windows default printer on each desk, then §10.6 checks. Sync and web steps (§10.3, §10.5) are optional while the web is paused.
 4. After the upgrade: set each organization's entry days, run TC-40 and TC-41 on the real desks, and collect trial feedback (each problem = `fix/<name>` with a failing test first).
 
