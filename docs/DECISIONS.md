@@ -217,6 +217,14 @@ Append-only. To change a decision, add a new ADR that supersedes the old one and
 
 ---
 
+### ADR-031 — Migrations run from a server script, not from the installer
+- **Status:** Proposed (Osama asked for it, 2026-12-01)
+- **Context:** The 1.2.0 installer applied migrations through `Setup-ProductionDatabase.ps1`. On the production upgrade from 1.0.0, `AdoptEntryCards` failed because 1.0.0 had created `CardScanLog`, `EntryCards`, `QrSigningKeys`, a view and three procedures itself (ADR-030). The dev databases had been cleaned by hand in S35, so no test caught it.
+- **Decision:** The installer only copies files. `scripts/Update-Database.ps1`, run by hand as Administrator, backs up the database, moves the 1.0.0 entry-card objects to schema `legacy_v100` when `AdoptEntryCards` is not applied (nothing is deleted), applies the bundle and lists the result. `Setup-ProductionDatabase.ps1` no longer migrates; it checks that the database is migrated first.
+- **Consequences:** An upgrade is two scripts after the installer. Old QR entry cards stay readable in `legacy_v100` but are not valid in 1.2.0 and must be issued again. Tested on LocalDB with a database built to `RequeueGiftAndPolicyOutbox` plus the original `001_EntryCards.sql` and rows: failure reproduced, script fixed it, second run changed nothing.
+
+---
+
 <!-- Template for new ADRs:
 ### ADR-0XX — Title
 - **Status:** Proposed | Accepted | Superseded by ADR-0YY

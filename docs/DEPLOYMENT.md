@@ -77,12 +77,12 @@ New-NetFirewallRule -DisplayName "ParkGate SQL Browser (UDP 1434)" `
 حساب واحد تشترك فيه الشبابيك كلها. أما من فعل ماذا فيُعرف من مستخدمي ParkGate وسجل التتبع، وليس من حساب SQL.
 
 ### 3.2 السكربت
-ينفّذه المثبّت تلقائيًا في وضع الخادم، في نافذة ظاهرة. ويمكن تشغيله يدويًا كمسؤول:
+لا يشغّله المثبّت. شغّله يدويًا كمسؤول **بعد** تحديث قاعدة البيانات بالسكربت `Update-Database.ps1` (القسم 4.2):
 ```powershell
-& "C:\Program Files\ParkGate\scripts\Setup-ProductionDatabase.ps1" -MigrationBundlePath "C:\Program Files\ParkGate\database\ParkGate.Migrations.exe"
+& "C:\Program Files\ParkGate\scripts\Setup-ProductionDatabase.ps1"
 ```
 ماذا يفعل:
-1. يطبّق الترحيلات بحساب Windows للمسؤول.
+1. يتأكد أن قاعدة البيانات موجودة وأن الترحيلات مطبّقة. إن لم تكن كذلك يتوقف ويطلب تشغيل `Update-Database.ps1` أولًا.
 2. يتأكد أن SQL Server يقبل حسابات SQL (Mixed Mode، القسم 2.1). إن لم يكن كذلك يتوقف ويشرح السبب.
 3. ينشئ `parkgate_app` بكلمة مرور قوية يولّدها، ويعرضها **مرة واحدة** وينتظر الضغط على Enter. سجّلها في مكان آمن، لأنك ستحتاجها على كل شباك.
 4. يحفظ الاتصال بهذا الحساب مشفرًا في `%ProgramData%\ParkGate\connection.dat` على الخادم.
@@ -94,7 +94,7 @@ New-NetFirewallRule -DisplayName "ParkGate SQL Browser (UDP 1434)" `
 ### 3.3 تغيير كلمة المرور
 إذا تسربت كلمة المرور أو نُسيت:
 ```powershell
-& "C:\Program Files\ParkGate\scripts\Setup-ProductionDatabase.ps1" -MigrationBundlePath "C:\Program Files\ParkGate\database\ParkGate.Migrations.exe" -ResetAppPassword
+& "C:\Program Files\ParkGate\scripts\Setup-ProductionDatabase.ps1" -ResetAppPassword
 ```
 يعرض السكربت كلمة المرور الجديدة ويحدّث اتصال الخادم. ثم أدخلها على كل شباك من شاشة الاتصال (القسم 5.3).
 
@@ -116,7 +116,19 @@ New-NetFirewallRule -DisplayName "ParkGate SQL Browser (UDP 1434)" `
 الأمر اليدوي المكافئ يحتاج `--startup-project src/ParkGate.Infrastructure`، لأن مشروع WinForms لا يصلح لأدوات EF.
 
 ### 4.2 تطبيق الحزمة على الخادم
-سكربت الإعداد (القسم 3.2) يطبّق الحزمة تلقائيًا. لتطبيقها يدويًا، نفّذها على الخادم كمسؤول بحساب Windows:
+المثبّت **لا يطبّق الترحيلات** (منذ 2026-12-01). بعد تثبيت المثبّت في وضع الخادم، افتح PowerShell كمسؤول وشغّل:
+```powershell
+& "C:\Program Files\ParkGate\scripts\Update-Database.ps1"
+```
+ماذا يفعل:
+1. يأخذ نسخة احتياطية كاملة بالسكربت `backup.ps1`، ويتوقف إن لم يجد ملف `.bak` جديدًا.
+2. في الترقية من 1.0.0: ينقل جداول بطاقات الدخول القديمة (`QrSigningKeys`، `EntryCards`، `CardScanLog`) ومعها الـ view والإجراءات الثلاثة إلى المخطط `legacy_v100`. لا يحذف شيئًا، لكن بطاقات QR القديمة لا تعمل في الإصدار الجديد، فتُصدر من جديد.
+3. يطبّق الترحيلات بحساب Windows للمسؤول.
+4. يعرض آخر الترحيلات المطبّقة.
+
+تشغيله مرة ثانية آمن: إذا كانت القاعدة محدّثة فلا يغيّر شيئًا. بعده شغّل `Setup-ProductionDatabase.ps1` (القسم 3.2).
+
+الأمر اليدوي للحزمة وحدها، دون نسخ احتياطي ودون نقل الجداول القديمة:
 ```powershell
 .\ParkGate.Migrations.exe --connection "Server=.\SQLEXPRESS;Database=ParkGate;Trusted_Connection=True;TrustServerCertificate=True"
 ```
@@ -315,16 +327,18 @@ dotnet publish src/ParkGate.WinForms/ParkGate.WinForms.csproj `
 
 ### 10.2 الخادم
 1. شغّل `ParkGate_Setup_v1.2.0.exe` واختر وضع الخادم.
-2. يطبّق المثبّت الترحيلات الجديدة بحزمة `database\ParkGate.Migrations.exe`، ثم يحفظ الاتصال في `connection.dat`.
+2. المثبّت ينسخ الملفات فقط. بعده افتح PowerShell كمسؤول وحدّث قاعدة البيانات (القسم 4.2):
+   ```powershell
+   & "C:\Program Files\ParkGate\scripts\Update-Database.ps1"
+   ```
    - من الترحيلات الجديدة: جداول بطاقات الدخول تحت EF، وتاريخ آخر هدية، وأيام دخول الجهات، وأنماط أرقام البطاقات.
    - في 1.2.0 أيضًا: جدول المدن (57 مدينة)، والهاتف صار اختياريًا، ورقم واصل لكل محاولة دخول. تأخذ محاولات الدخول القديمة أرقامًا تلقائيًا.
-   - بيانات بطاقات الدخول القديمة كانت تجريبية، ولا تُنقل (ADR-025).
-3. إذا أردت تطبيق الترحيلات يدويًا بدل المثبّت:
+   - جداول بطاقات الدخول في 1.0.0 أنشأها البرنامج نفسه خارج الترحيلات، ولذلك فشل الترحيل `AdoptEntryCards` داخل المثبّت. السكربت ينقلها الآن إلى `legacy_v100` قبل الترحيل.
+3. ثم شغّل سكربت الإعداد:
    ```powershell
-   & "C:\Program Files\ParkGate\database\ParkGate.Migrations.exe" --connection "Server=.\SQLEXPRESS;Database=ParkGate;Trusted_Connection=True;TrustServerCertificate=True"
+   & "C:\Program Files\ParkGate\scripts\Setup-ProductionDatabase.ps1"
    ```
-   الاتصال بحساب Windows للمسؤول، وهو حساب الترحيل (القسم 3.1).
-4. في أول ترقية ينشئ المثبّت الحساب `parkgate_app` ويعرض كلمة مروره مرة واحدة (القسم 3.2). سجّلها، لأن الشبابيك تحتاجها في الخطوة 10.4.
+   في أول ترقية ينشئ الحساب `parkgate_app` ويعرض كلمة مروره مرة واحدة (القسم 3.2). سجّلها، لأن الشبابيك تحتاجها في الخطوة 10.4.
 
 ### 10.3 خدمة المزامنة
 هذه الخطوة تلزم فقط إذا كانت لوحة الويب مستخدمة. العمل على الويب مؤجل الآن، لذلك يمكن تأجيلها. لكن إذا كانت خدمة 1.0.0 القديمة مثبتة، فأزلها بالخطوة 1 حتى لا تعمل بإعدادات قديمة.
