@@ -160,6 +160,27 @@ Owner, 2026-11-20: the entry days come first; days change rarely and by hand, pe
 
 ---
 
+## Phase F9 — visitor city, optional phone (Osama, 2026-11-22) · branch `phase/f9-visitor-city`
+Design: SPEC BR-15 (phone optional) and BR-32 (city), DATABASE §3.2 and §3.18.
+- [x] T9.1 Domain + Application: optional phone and `CityId` on `Beneficiary`, `City` entity, `ICityRepository`, `CityService`, validators, `Errors.City.NotFound`, city name in the holder DTOs (unit tests)
+- [x] T9.2 Infrastructure + migration `AddCitiesAndOptionalPhone`: `Cities` table seeded with 57 rows, `Phone` nullable, `CityId` FK and index (integration tests)
+- [x] T9.3 Desk and management UI: optional phone, city drop-down (fixed order) in the registration panel and the edit dialog, city in the holder panel and the holders list, `Strings.resx`, tests
+- [ ] T9.4 Sync: send the city to the cloud (paused with the web work); then remove `CityId` from the excluded set in `OutboxEntityExtractor`
+
+**Done when:** a holder can be registered and edited without a phone, and with a city chosen from the fixed list, which shows in the holder panel and the holders list.
+
+---
+
+## Phase F10 — entry receipt (Osama, 2026-11-22) · branch `phase/f10-entry-receipt`
+Design: SPEC BR-33, DATABASE §3.4 (`ReceiptNo`) and §5 (`Entry.PrintEntryReceipt`).
+- [x] T10.1 Receipt number: `EntryAttempts.ReceiptNo` (identity, unique index), migration `AddEntryReceiptNo`, excluded from the outbox payload; `CheckInResultDto.ReceiptNo` and `CountedPersons` (infants not counted, one rule in `EntryPersonCounting`), `CompanionCountDto.CategoryName` filled (unit and integration tests)
+- [x] T10.2 Slip and silent printing: `ReceiptSlips.EntryReceipt`, `SlipTextStyle.Total`, `ReceiptPrinter.CreateDocument` without QR, `IEntryReceiptPrinter` / `EntryReceiptPrinter` (default printer, no dialog, failure is a return value), desk prints after record and override, banner note on failure (tests)
+- [x] T10.3 Setting `Entry.PrintEntryReceipt` (default on, not seeded): `AppSettingsModel`, `SettingsService`, checkbox in the Settings screen (tests)
+
+**Done when:** a granted desk entry, including an override, prints a receipt with the person total (infants excluded), time, desk and receipt number; the setting turns it off; a printer problem never blocks the entry.
+
+---
+
 ## Phase R — Remediation · see `docs/REMEDIATION_PLAN.md`
 
 Source: full code review 2026-11-12. Work R0 → R9 in order, one phase per branch and PR.

@@ -291,6 +291,7 @@ internal class Strings
     internal static string Title_InlineRegistration => GetString(nameof(Title_InlineRegistration));
     internal static string Label_RegFullName => GetString(nameof(Label_RegFullName));
     internal static string Label_RegPhone => GetString(nameof(Label_RegPhone));
+    internal static string Label_RegCity => GetString(nameof(Label_RegCity));
     internal static string Label_RegNationalId => GetString(nameof(Label_RegNationalId));
     internal static string Label_RegExpiry => GetString(nameof(Label_RegExpiry));
     internal static string Label_RegNotes => GetString(nameof(Label_RegNotes));
@@ -338,6 +339,7 @@ internal class Strings
     internal static string Col_Ben_Organization => GetString(nameof(Col_Ben_Organization));
     internal static string Col_Ben_FullName => GetString(nameof(Col_Ben_FullName));
     internal static string Col_Ben_Phone => GetString(nameof(Col_Ben_Phone));
+    internal static string Col_Ben_City => GetString(nameof(Col_Ben_City));
     internal static string Col_Ben_NationalId => GetString(nameof(Col_Ben_NationalId));
     internal static string Col_Ben_ExpiryDate => GetString(nameof(Col_Ben_ExpiryDate));
     internal static string Col_Ben_Status => GetString(nameof(Col_Ben_Status));
@@ -714,6 +716,16 @@ internal class Strings
     internal static string Slip_GiftValidToday => GetString(nameof(Slip_GiftValidToday));
     internal static string Slip_GiftPickup => GetString(nameof(Slip_GiftPickup));
     internal static string Slip_GiftNumber => GetString(nameof(Slip_GiftNumber));
+    internal static string Slip_EntryPersons => GetString(nameof(Slip_EntryPersons));
+    internal static string Slip_EntryHolderOnly => GetString(nameof(Slip_EntryHolderOnly));
+    internal static string Slip_EntryWith_One => GetString(nameof(Slip_EntryWith_One));
+    internal static string Slip_EntryWith_Two => GetString(nameof(Slip_EntryWith_Two));
+    internal static string Slip_EntryWith_Few => GetString(nameof(Slip_EntryWith_Few));
+    internal static string Slip_EntryWith_Many => GetString(nameof(Slip_EntryWith_Many));
+    internal static string Slip_EntryBreakdown => GetString(nameof(Slip_EntryBreakdown));
+    internal static string Slip_EntryDeskAndNumber => GetString(nameof(Slip_EntryDeskAndNumber));
+    internal static string Banner_ReceiptPrintFailed => GetString(nameof(Banner_ReceiptPrintFailed));
+    internal static string Label_PrintEntryReceipt => GetString(nameof(Label_PrintEntryReceipt));
     internal static string Menu_GiftRedemption => GetString(nameof(Menu_GiftRedemption));
     internal static string Title_GiftRedeem => GetString(nameof(Title_GiftRedeem));
     internal static string Label_ScanGiftQr => GetString(nameof(Label_ScanGiftQr));
@@ -771,6 +783,8 @@ internal class Strings
     internal static string Msg_NoGiftReceiptsFound => GetString(nameof(Msg_NoGiftReceiptsFound));
     internal static string Label_RegOrganization => GetString(nameof(Label_RegOrganization));
     internal static string Val_RegOrganizationRequired => GetString(nameof(Val_RegOrganizationRequired));
+    internal static string Val_InvalidCity => GetString(nameof(Val_InvalidCity));
+    internal static string Val_InvalidPhone => GetString(nameof(Val_InvalidPhone));
     internal static string Banner_CardRegisteredElsewhere => GetString(nameof(Banner_CardRegisteredElsewhere));
     internal static string Banner_CardRegisteredElsewhereHint => GetString(nameof(Banner_CardRegisteredElsewhereHint));
     internal static string Text_ListSeparator => GetString(nameof(Text_ListSeparator));
@@ -805,7 +819,6 @@ internal class Strings
     internal static string Ui_CheckInDesk_06 => GetString(nameof(Ui_CheckInDesk_06));
     internal static string Ui_CheckInDesk_07 => GetString(nameof(Ui_CheckInDesk_07));
     internal static string Ui_CheckInDesk_08 => GetString(nameof(Ui_CheckInDesk_08));
-    internal static string Ui_CheckInDesk_09 => GetString(nameof(Ui_CheckInDesk_09));
     internal static string Ui_CheckInDesk_10 => GetString(nameof(Ui_CheckInDesk_10));
     internal static string Ui_CheckInDesk_12 => GetString(nameof(Ui_CheckInDesk_12));
     internal static string Ui_CheckInDesk_13 => GetString(nameof(Ui_CheckInDesk_13));

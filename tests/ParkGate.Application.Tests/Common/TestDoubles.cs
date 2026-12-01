@@ -335,7 +335,16 @@ public sealed class FakeEntryAttemptRepository : IEntryAttemptRepository
                 .ToDictionary(g => g.Key, g => g.Sum(c => c.Count))));
     }
 
-    public void Add(EntryAttempt attempt) => _attempts.Add(attempt);
+    public void Add(EntryAttempt attempt)
+    {
+        // The database numbers receipts (identity, T10.1); the fake does the same so the use case can read the number back.
+        if (attempt.ReceiptNo == 0)
+        {
+            typeof(EntryAttempt).GetProperty(nameof(EntryAttempt.ReceiptNo))!.SetValue(attempt, _attempts.Count == 0 ? 1 : _attempts.Max(a => a.ReceiptNo) + 1);
+        }
+
+        _attempts.Add(attempt);
+    }
 
     public void Update(EntryAttempt attempt) { }
 }
@@ -373,6 +382,31 @@ public sealed class FakeAgeCategoryRepository : IAgeCategoryRepository
     }
 
     public void Update(AgeCategory category) { }
+}
+
+public sealed class FakeCityRepository : ICityRepository
+{
+    private readonly List<City> _cities = [];
+
+    public IReadOnlyList<City> Cities => _cities;
+
+    /// <summary>Adds a city with the next id, the way the database seed gives them.</summary>
+    public City Add(string nameAr, int sortOrder, bool isActive = true)
+    {
+        var city = new City(nameAr, sortOrder, isActive);
+        typeof(City).GetProperty(nameof(City.Id))!.SetValue(city, _cities.Count + 1);
+        _cities.Add(city);
+        return city;
+    }
+
+    public Task<IReadOnlyList<City>> GetAllActiveAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<City>>(_cities.Where(c => c.IsActive).OrderBy(c => c.SortOrder).ThenBy(c => c.Id).ToList());
+
+    public Task<IReadOnlyList<City>> GetAllAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<City>>(_cities.OrderBy(c => c.SortOrder).ThenBy(c => c.Id).ToList());
+
+    public Task<City?> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_cities.FirstOrDefault(c => c.Id == id));
 }
 
 public sealed class FakeGiftVoucherRepository : IGiftVoucherRepository
@@ -563,6 +597,8 @@ public sealed class FakeUnitOfWork : IUnitOfWork
     public IOrganizationRepository Organizations { get; }
     public IEntryAttemptRepository EntryAttempts { get; }
     public IAgeCategoryRepository AgeCategories { get; }
+    public ICityRepository Cities => CitiesFake;
+    public FakeCityRepository CitiesFake { get; } = new();
     public IAuditLogRepository AuditLogs { get; }
     public ISyncOutboxRepository SyncOutboxes { get; }
     public IGiftVoucherRepository GiftVouchers { get; }
