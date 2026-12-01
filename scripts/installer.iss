@@ -4,7 +4,7 @@
 #define MyAppName "ParkGate"
 #define MyAppArabicName "بوابة منتزه المرح العائلي"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.1.0"
+  #define MyAppVersion "1.2.0"
 #endif
 #define MyAppPublisher "منتزه المرح العائلي"
 #define MyAppExeName "ParkGate.WinForms.exe"
