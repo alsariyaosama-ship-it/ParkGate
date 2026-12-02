@@ -11,8 +11,8 @@
 |---|---|
 | Last updated | 2026-12-02 |
 | Last session | S46 — phase F11 built: the workstation decides the screen (ADR-034, BR-34), T11.1-T11.8 |
-| Current phase | F11 done on `phase/f11-workstation-roles`, PR to `release/1.2.0` waiting for Osama. Production rollout of the desktop app continues. Web work is paused (Osama, 2026-11-20) |
-| Working branch | `phase/f11-workstation-roles` (from `release/1.2.0`, PR #29 still open to `main`) |
+| Current phase | F11 done and merged into `release/1.2.0` (PR #30, 2026-12-02, Osama). Production rollout of the desktop app continues. Web work is paused (Osama, 2026-11-20) |
+| Working branch | `release/1.2.0` (PR #29 to `main` still open; it now carries F11) |
 | Build | `dotnet build ParkGate.sln -c Debug`: 0 errors, 0 warnings (the Pkcs advisories are gone, R8.2) |
 | .NET Unit tests | 1534 passed (non-integration): 295 domain + 488 application + 111 infrastructure + 640 architecture |
 | .NET Integration tests | Infrastructure project 188 passed on LocalDB (integration and non-integration together), 2026-12-02 |
@@ -125,7 +125,7 @@ Run sessions on the dev machine (`claude` in `C:\dev\ParkGate`), not from the cl
 **S44 (2026-11-20):** R9.3 `AGENTS.md` (five production projects with `ParkGate.SyncAgent`; UI tests live in `ParkGate.ArchitectureTests`; the web test command was left out on Osama's request). R9.5 this handoff. R9 PR opened (`phase/r9-docs` → `main`, docs only).
 
 **Next, in order (S46, 2026-12-02):**
-1. **Osama reviews the F11 PR** (`phase/f11-workstation-roles` → `release/1.2.0`) and answers the F11 questions under Blockers.
+1. F11 is merged into `release/1.2.0` (PR #30). Rebuild the installer from `release/1.2.0` before trying it on real machines.
 2. Before any real install of the F11 build: every machine is an entry desk after the upgrade, so nobody reaches management until IT runs `scripts/Set-OfficeWorkstation.sql` on the server (DEPLOYMENT.md §10.6 step 0). A fresh install makes the first-run admin's machine the office.
 3. Osama tries on the real desks: the 40-digit entry-card QR and gift QR (scan speed), the slip titles, the maximized window, and `docs/TEST_PLAN_AR.md` stage 12 (role × workstation type, rewritten in T11.8).
 4. Still open from 2026-12-01: merge PR #29 (`release/1.2.0`), production upgrade per `docs/DEPLOYMENT.md` §10 with `scripts/Update-Database.ps1`.
@@ -168,7 +168,7 @@ Run sessions on the dev machine (`claude` in `C:\dev\ParkGate`), not from the cl
 ## Session Log (last 10 sessions)
 
 ### S46 — 2026-12-02 — Phase F11 (T11.1–T11.9, plus T11.2a found on the way)
-- Osama decided: the office cannot change its own type (T11.9, added to the PR); reactivating a user asks for the password.
+- Osama decided: the office cannot change its own type (T11.9, added to the PR); reactivating a user asks for the password. CI green; Osama asked to merge: PR #30 merged into `release/1.2.0`.
 - Baseline green (1332). `WorkstationType` has no check constraint: no migration. `CurrentUserContext` now takes `ICurrentWorkstation`; 13 test fixtures moved to `TestSessions` (`OnEntryDesk`, `OnOffice`, `MoveTo`).
 - T11.2a: `EntryCardIssuer` had no permission check (only the button was hidden); it now returns a `Result` and needs `EditBeneficiary`.
 - Supervisor approval on desks needed no service change after T11.2 (`canApproveSelf` is false there); the desk and visitor void decided by role in the UI and now by `VoidEntry`. The approval dialog no longer prefills the logged-in user's name.
