@@ -125,7 +125,7 @@ Run sessions on the dev machine (`claude` in `C:\dev\ParkGate`), not from the cl
 **S44 (2026-11-20):** R9.3 `AGENTS.md` (five production projects with `ParkGate.SyncAgent`; UI tests live in `ParkGate.ArchitectureTests`; the web test command was left out on Osama's request). R9.5 this handoff. R9 PR opened (`phase/r9-docs` → `main`, docs only).
 
 **Next, in order (2026-12-02):**
-1. **Phase F11 (ADR-034, approved by Osama 2026-12-02): the workstation decides the screen.** Read the phase in `docs/ROADMAP.md` (rules 1-5 and T11.1-T11.8), create `phase/f11-workstation-roles` from `release/1.2.0`, work the tasks in order. Ask Osama the T11.6 question (script vs app switch) before T11.6.
+1. **Phase F11 (ADR-034, approved by Osama 2026-12-02): the workstation decides the screen.** Read the phase in `docs/ROADMAP.md` (rules 1-5 and T11.1-T11.8), create `phase/f11-workstation-roles` from `release/1.2.0`, work the tasks in order. T11.6 is decided: a T-SQL script run in SSMS (see the task).
 2. Osama tries on the real desks, from `release/1.2.0`: the 40-digit entry-card QR and gift QR (scan speed), the slip titles (black «قسيمة هدية» band, «بطاقة دخول مجاني» title, check the band on paper), the maximized main window.
 3. `docs/TEST_PLAN_AR.md` is the full manual test plan; stage 12 changes with F11 (T11.8).
 4. Still open from 2026-12-01: merge PR #29 (`release/1.2.0`), production upgrade per `docs/DEPLOYMENT.md` §10 with `scripts/Update-Database.ps1`.
