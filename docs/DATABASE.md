@@ -142,7 +142,7 @@ Indexes: `IX_EntryAttempts_Beneficiary_Time (BeneficiaryId, AttemptedAtUtc DESC)
 | Id | int IDENTITY PK | |
 | MachineName | nvarchar(64) NOT NULL | Unique |
 | DisplayName | nvarchar(100) NOT NULL | e.g. «الشباك 1» |
-| Type | tinyint NOT NULL | `WorkstationType` |
+| Type | tinyint NOT NULL | `WorkstationType`: 1 entry desk, 3 games-ticket desk, 4 office (ADR-034); new machines register as 1, the first-run admin's machine as 4 |
 | IsActive | bit NOT NULL | |
 | LastSeenUtc | datetime2(3) NULL | |
 
