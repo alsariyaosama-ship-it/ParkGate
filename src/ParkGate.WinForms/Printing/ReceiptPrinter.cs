@@ -15,6 +15,7 @@ public static class ReceiptPrinter
     public const int SideMargin = 16;       // 4 mm
     public const int TopMargin = 16;        // 4 mm
     public const int PrintableWidth = PaperWidth - (2 * SideMargin);
+    public const int PageWidth = PrintableWidth;  // 72 mm, the print head width of an 80 mm thermal printer
     public const int QrSize = 200;          // about 51 mm, large enough for a desk scanner
     public const int ItemGap = 8;           // 2 mm
     public const int CutterFeed = 80;       // 20 mm of blank paper so the cut does not touch the text
@@ -54,7 +55,10 @@ public static class ReceiptPrinter
 
         var layout = Layout(slip, MeasureOnScreen);
         var document = new PrintDocument { DocumentName = PaperName, OriginAtMargins = false };
-        document.DefaultPageSettings.PaperSize = new PaperSize(PaperName, PaperWidth, layout.PageHeight);
+        // The page is the 72 mm the print head covers, not the 80 mm paper: asked for 315, the XP-80C driver
+        // reports all 315 as printable, but the head prints only 283 and the right 8 mm were cut (2026-12-02).
+        // Its own 80 mm paper is "80(72.1)", 283 wide, and the head is centered on the roll.
+        document.DefaultPageSettings.PaperSize = new PaperSize(PaperName, PageWidth, layout.PageHeight);
         document.DefaultPageSettings.Margins = new Margins(0, 0, 0, 0);
         document.PrintPage += (_, e) =>
         {
@@ -77,7 +81,7 @@ public static class ReceiptPrinter
     /// </summary>
     public static ContentPlacement PlaceContent(float printableAreaWidth)
     {
-        var available = printableAreaWidth > 0 ? printableAreaWidth : PaperWidth; // no printable area reported
+        var available = printableAreaWidth > 0 ? printableAreaWidth : PageWidth; // no printable area reported
         var scale = Math.Min(1f, available / PrintableWidth);
         return new ContentPlacement((available - (PrintableWidth * scale)) / 2f, scale);
     }
