@@ -60,28 +60,46 @@ public static class ReceiptPrinter
         {
             if (e.Graphics != null)
             {
-                Draw(e.Graphics, layout, qr);
+                Draw(e.Graphics, layout, qr, PlaceContent(e.PageSettings.PrintableArea.Width));
             }
         };
         return document;
     }
 
-    private static void Draw(Graphics g, SlipLayout layout, Image? qr)
+    /// <summary>Where the content column goes inside the printer's printable area, and how much it shrinks.</summary>
+    public sealed record ContentPlacement(float OffsetX, float Scale);
+
+    /// <summary>
+    /// With <c>OriginAtMargins = false</c> the drawing origin is the left edge of the printer's printable area, not
+    /// the paper edge. A thermal printer keeps a hard margin, so content placed from the paper edge was pushed right
+    /// and cut on the right (2026-12-02). The column is therefore centered in the printable area the driver reports,
+    /// and shrunk evenly when that area is narrower than the column, so the measured line heights still hold.
+    /// </summary>
+    public static ContentPlacement PlaceContent(float printableAreaWidth)
+    {
+        var available = printableAreaWidth > 0 ? printableAreaWidth : PaperWidth; // no printable area reported
+        var scale = Math.Min(1f, available / PrintableWidth);
+        return new ContentPlacement((available - (PrintableWidth * scale)) / 2f, scale);
+    }
+
+    private static void Draw(Graphics g, SlipLayout layout, Image? qr, ContentPlacement placement)
     {
         g.InterpolationMode = InterpolationMode.NearestNeighbor; // crisp QR modules
         g.PixelOffsetMode = PixelOffsetMode.Half;
+        g.TranslateTransform(placement.OffsetX, 0);
+        g.ScaleTransform(placement.Scale, placement.Scale);
         using var format = CenteredRtl();
         foreach (var placed in layout.Items)
         {
             if (placed.Item is SlipText text)
             {
                 using var font = FontFor(text.Style);
-                var area = new RectangleF(SideMargin, placed.Top, PrintableWidth, placed.Height);
+                var area = new RectangleF(0, placed.Top, PrintableWidth, placed.Height);
                 g.DrawString(text.Text, font, Brushes.Black, area, format);
             }
             else if (qr is not null)
             {
-                g.DrawImage(qr, (PaperWidth - QrSize) / 2, placed.Top, QrSize, QrSize);
+                g.DrawImage(qr, (PrintableWidth - QrSize) / 2, placed.Top, QrSize, QrSize);
             }
         }
     }

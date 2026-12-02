@@ -192,6 +192,28 @@ public sealed class ReceiptSlipsTests
         document.DefaultPageSettings.PaperSize.Width.ShouldBe(ReceiptPrinter.PaperWidth);
     }
 
+    [Theory]
+    [InlineData(283f, 0f, 1f)]        // printable area exactly the 72 mm column
+    [InlineData(299f, 8f, 1f)]        // wider area: the column is centered, never pushed to one side
+    [InlineData(0f, 16f, 1f)]         // no printable area reported: center on the 80 mm paper
+    public void PlaceContent_AreaAtLeastTheColumn_CentersWithoutScaling(float area, float offset, float scale)
+    {
+        var placement = ReceiptPrinter.PlaceContent(area);
+
+        placement.OffsetX.ShouldBe(offset, 0.01f);
+        placement.Scale.ShouldBe(scale, 0.0001f);
+    }
+
+    [Fact]
+    public void PlaceContent_AreaNarrowerThanTheColumn_ShrinksToFitInside()
+    {
+        // 48 mm printable width (a 58 mm printer): the whole column must stay inside, so nothing is cut.
+        var placement = ReceiptPrinter.PlaceContent(189f);
+
+        placement.OffsetX.ShouldBe(0f, 0.01f);
+        (ReceiptPrinter.PrintableWidth * placement.Scale).ShouldBe(189f, 0.01f);
+    }
+
     [Fact]
     public void CreateDocument_QrSlipWithoutImage_IsRejected()
     {
