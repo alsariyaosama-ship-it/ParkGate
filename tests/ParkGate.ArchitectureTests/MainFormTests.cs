@@ -20,6 +20,14 @@ public sealed class MainFormTests
     }
 
     [Fact]
+    public void MainForm_OpensMaximized()
+    {
+        using var form = TestUi.Create<MainForm>();
+
+        form.WindowState.ShouldBe(FormWindowState.Maximized);
+    }
+
+    [Fact]
     public void MainForm_ShouldHaveArabicMenusAndStatusLabels()
     {
         using var form = TestUi.Create<MainForm>();

@@ -399,6 +399,7 @@ partial class MainForm
         MinimumSize = new Size(1024, 700);
         Name = "MainForm";
         Text = "بوابة منتزه المرح العائلي";
+        WindowState = FormWindowState.Maximized;
         _mainMenuStrip.ResumeLayout(false);
         _mainMenuStrip.PerformLayout();
         _statusStrip.ResumeLayout(false);
