@@ -10,14 +10,14 @@
 | Field | Value |
 |---|---|
 | Last updated | 2026-12-02 |
-| Last session | S45 — short 40-digit QR codes (ADR-032/033), slip titles, maximized window, test plan; F11 planned (ADR-034) |
-| Current phase | Next: F11 workstation roles (ADR-034, not started). Production rollout of the desktop app continues. Web work is paused (Osama, 2026-11-20) |
-| Working branch | `release/1.2.0` (PR #29); F11 goes on `phase/f11-workstation-roles` from it |
+| Last session | S46 — phase F11 built: the workstation decides the screen (ADR-034, BR-34), T11.1-T11.8 |
+| Current phase | F11 done on `phase/f11-workstation-roles`, PR to `release/1.2.0` waiting for Osama. Production rollout of the desktop app continues. Web work is paused (Osama, 2026-11-20) |
+| Working branch | `phase/f11-workstation-roles` (from `release/1.2.0`, PR #29 still open to `main`) |
 | Build | `dotnet build ParkGate.sln -c Debug`: 0 errors, 0 warnings (the Pkcs advisories are gone, R8.2) |
-| .NET Unit tests | 1299 passed (non-integration): 279 domain + 318 application + 111 infrastructure + 591 architecture; Infrastructure with integration 188 |
-| .NET Integration tests | Infrastructure project 178 passed on LocalDB (integration and non-integration together) |
+| .NET Unit tests | 1531 passed (non-integration): 295 domain + 485 application + 111 infrastructure + 640 architecture |
+| .NET Integration tests | Infrastructure project 188 passed on LocalDB (integration and non-integration together), 2026-12-02 |
 | Web tests | `php artisan test`: 101 passed. Needs PHP >= 8.4.1 now (R8.7); the herd-lite `php` 8.4.0 on PATH is too old, PHP 8.4.27 from WinGet works |
-| Total tests | 1244 .NET (incl. integration) + 101 web |
+| Total tests | 1608 .NET (incl. integration) + 101 web |
 | Latest migration | `AddEntryReceiptNo` (S44, F10: identity `EntryAttempts.ReceiptNo`, existing rows are numbered), after `AddCitiesAndOptionalPhone` (F9). **Neither applied** on any database; `AddCardPatterns` is also still pending on the dev databases |
 
 ## State of the work
@@ -124,10 +124,10 @@ Run sessions on the dev machine (`claude` in `C:\dev\ParkGate`), not from the cl
 
 **S44 (2026-11-20):** R9.3 `AGENTS.md` (five production projects with `ParkGate.SyncAgent`; UI tests live in `ParkGate.ArchitectureTests`; the web test command was left out on Osama's request). R9.5 this handoff. R9 PR opened (`phase/r9-docs` → `main`, docs only).
 
-**Next, in order (2026-12-02):**
-1. **Phase F11 (ADR-034, approved by Osama 2026-12-02): the workstation decides the screen.** Read the phase in `docs/ROADMAP.md` (rules 1-5 and T11.1-T11.8), create `phase/f11-workstation-roles` from `release/1.2.0`, work the tasks in order. T11.6 is decided: a T-SQL script run in SSMS (see the task).
-2. Osama tries on the real desks, from `release/1.2.0`: the 40-digit entry-card QR and gift QR (scan speed), the slip titles (black «قسيمة هدية» band, «بطاقة دخول مجاني» title, check the band on paper), the maximized main window.
-3. `docs/TEST_PLAN_AR.md` is the full manual test plan; stage 12 changes with F11 (T11.8).
+**Next, in order (S46, 2026-12-02):**
+1. **Osama reviews the F11 PR** (`phase/f11-workstation-roles` → `release/1.2.0`) and answers the F11 questions under Blockers.
+2. Before any real install of the F11 build: every machine is an entry desk after the upgrade, so nobody reaches management until IT runs `scripts/Set-OfficeWorkstation.sql` on the server (DEPLOYMENT.md §10.6 step 0). A fresh install makes the first-run admin's machine the office.
+3. Osama tries on the real desks: the 40-digit entry-card QR and gift QR (scan speed), the slip titles, the maximized window, and `docs/TEST_PLAN_AR.md` stage 12 (role × workstation type, rewritten in T11.8).
 4. Still open from 2026-12-01: merge PR #29 (`release/1.2.0`), production upgrade per `docs/DEPLOYMENT.md` §10 with `scripts/Update-Database.ps1`.
 
 ## Known issues (as of 1.1.0)
@@ -141,6 +141,13 @@ Run sessions on the dev machine (`claude` in `C:\dev\ParkGate`), not from the cl
 - Edit files with the Edit tool or byte-level Python; `sed -i` turns CRLF into LF.
 
 ## Blockers / waiting on the user
+
+**F11 (S46) — needs Osama:**
+- **Demoting the office:** an office can change its own type (or the last office's type) to a desk, and then nobody reaches management until IT runs the script. Options: (a) refuse changing the current workstation's own type (recommended, simple); (b) refuse removing the last office; (c) keep as is.
+- **Reactivating a user** also asks for the admin's password (the rule listed deactivate only); it reopens access, so it was treated the same. Keep?
+- **Old 203-digit gift QRs** (printed before 1.2.0) scanned at an entry desk still show the invalid/forged banner, not «صرف الهدايا في شباك تذاكر الألعاب فقط»; only the 40-digit gift QR is recognised. Old vouchers expire the same day, so this is short-lived.
+- The workstation type list no longer offers the F2 gate (it does nothing yet).
+- A type change takes effect at the next login on that machine.
 
 **Desktop (current priority):**
 - Merge the R9 PR; rebuild the installer from `main`; install on the real server and one desk (see Next session).
@@ -160,6 +167,13 @@ Run sessions on the dev machine (`claude` in `C:\dev\ParkGate`), not from the cl
 ---
 
 ## Session Log (last 10 sessions)
+
+### S46 — 2026-12-02 — Phase F11 (T11.1–T11.8, plus T11.2a found on the way)
+- Baseline green (1332). `WorkstationType` has no check constraint: no migration. `CurrentUserContext` now takes `ICurrentWorkstation`; 13 test fixtures moved to `TestSessions` (`OnEntryDesk`, `OnOffice`, `MoveTo`).
+- T11.2a: `EntryCardIssuer` had no permission check (only the button was hidden); it now returns a `Result` and needs `EditBeneficiary`.
+- Supervisor approval on desks needed no service change after T11.2 (`canApproveSelf` is false there); the desk and visitor void decided by role in the UI and now by `VoidEntry`. The approval dialog no longer prefills the logged-in user's name.
+- Several files are LF, not CRLF (`CheckInDeskControl.cs`, `EntryCardIssuer.cs`, `EntryCardsTests.cs`): edit by normalising to LF and restoring the file's own ending. `cat >> /dev/null` in a Bash call waits for input and blocks.
+- `sqlcmd` from Git Bash fails with "-E and -U/-P are mutually exclusive"; run it from PowerShell. `Set-OfficeWorkstation.sql` was tested on a scratch LocalDB database (dropped).
 
 ### S45 — 2026-12-02 — QR scan fixes, short QR codes, slip titles, test plan, F11 plan
 - Desk card box was capped at 50 characters and cut the 203-digit QR (`14dfd3f`).
@@ -220,15 +234,3 @@ Run sessions on the dev machine (`claude` in `C:\dev\ParkGate`), not from the cl
 - Layout probe (scratchpad only): renders every form/control off-screen at the machine DPI (120 here), saves PNGs and lists clipped text and overflow. It drove R7.8, R7.2 and R7.13. Arabic text that wraps can break inside a word in WinForms labels: keep such text on one line.
 - R7.9: removing parameterless constructors exposed that the desk's `Load` reloads organizations and age categories; tests that seed them now pass fakes returning the same data.
 - Bash `sed -i` writes LF; re-checkout such files (`rm f; git checkout -- f`) after committing.
-
-### S36 — 2026-11-18 — Phase R6 complete (except R6.5, R6.16); R6 PR
-- Baseline green (701 unit). One commit per task, test-first.
-- R6.11: 30 audit calls in 7 services moved into the unit of work; creates that audit a new identity id save twice in one transaction; settings saved in one save (the store did ten saves with the client clock). Card number change audits old and new number.
-- R6.3 finding: the audit interceptor was never added to the context options. Registered in `DynamicParkGateDbContextFactory` (one shared instance: EF caches internal services per interceptor instance).
-- R6.4: the new drift test found six unnamed CHECK constraints and two F8 columns documented as built; found R6.15 (dead seeded setting key).
-- R6.6: no query change needed (~350 ms). R6.10: `gift_vouchers` already existed (R2.7); only indexes changed.
-- R6.9 finding: `backup.ps1` used `COMPRESSION`, which Express rejects, so the scheduled backup could never succeed on the target edition.
-- Tip: the Write tool strips trailing spaces in text it writes; byte-exact Python edits need care with blank lines that hold spaces.
-- After Osama agreed: R6.16 (mask in Application, seed row deleted), retention approved, backup ACL fix. R6.15 (migration `RemoveUnreadSoundSetting`; the new key is not seeded because saved desks already have it), `IAuditWriter` removed, R6.8 (option A). Found R6.16 (mask setting never read).
-- Tests: .NET 755 → 773 (integration 54 → 56), web 96 → 98.
-

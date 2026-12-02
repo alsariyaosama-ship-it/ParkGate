@@ -242,7 +242,7 @@ Append-only. To change a decision, add a new ADR that supersedes the old one and
 ---
 
 ### ADR-034 — The workstation decides the screen; administration only from the office
-- **Status:** Accepted (Osama, 2026-12-02); implemented in phase F11
+- **Status:** Accepted (Osama, 2026-12-02); implemented in phase F11 (T11.1-T11.8, 2026-12-02, branch `phase/f11-workstation-roles`)
 - **Context:** Entry staff hold a custody of entry cards and games staff a custody of game tickets, and redeeming a gift at the entry desk would slow the entry queue; the client would blame the system. In an earlier system at another institution, a manager left a personal session open on a cashier machine: sales data was exposed and staff could change settings in the manager's name.
 - **Decision:** A permission is granted only when the role has it **and** the workstation type allows it. Types: entry desk (check-in, gift issue), games-ticket desk (gift redemption), office (everything else). Gift redemption never happens at an entry desk, whatever the role or settings. On desks every supervisor action asks for the supervisor's password at that moment. Workstation types change only from the office; the first office is the first-run admin's machine and a lost one is replaced by IT on the server. The office locks after 5 minutes idle and asks the user's password again before user, settings and workstation changes. Admins and supervisors may log in on a desk to cover for an operator and then work as an operator.
 - **Consequences:** A forgotten session on a desk gives nothing beyond an operator's rights. Supervisors go to the office for reports and visitor management. Roles stay three; no per-user permission table. A shared password is still outside what the system can stop.
