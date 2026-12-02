@@ -55,40 +55,53 @@ public static class ReceiptPrinter
 
         var layout = Layout(slip, MeasureOnScreen);
         var document = new PrintDocument { DocumentName = PaperName, OriginAtMargins = false };
-        // The page is the 72 mm the print head covers, not the 80 mm paper: asked for 315, the XP-80C driver
-        // reports all 315 as printable, but the head prints only 283 and the right 8 mm were cut (2026-12-02).
-        // Its own 80 mm paper is "80(72.1)", 283 wide, and the head is centered on the roll.
+        // The page width follows the paper chosen in the printer's own preferences, as other cashier software does;
+        // only the height is ours. A fixed width printed off-center whenever it differed from that paper: on the
+        // XP-80C, 315 on "80(72.1)" was cut on the right and 283 on "82(80)" leaned right (2026-12-02).
+        var pageWidth = PageWidth;
         document.DefaultPageSettings.PaperSize = new PaperSize(PaperName, PageWidth, layout.PageHeight);
         document.DefaultPageSettings.Margins = new Margins(0, 0, 0, 0);
-        // A PrintDialog (QR card, gift voucher) can put the printer's default paper back; every page uses ours.
-        var pageSize = document.DefaultPageSettings.PaperSize;
+        // Read per print, after any PrintDialog, so the printer actually chosen decides the width.
         document.QueryPageSettings += (_, e) =>
         {
-            e.PageSettings.PaperSize = pageSize;
+            pageWidth = PrinterPaperWidth(e.PageSettings.PrinterSettings);
+            e.PageSettings.PaperSize = new PaperSize(PaperName, pageWidth, layout.PageHeight);
             e.PageSettings.Margins = new Margins(0, 0, 0, 0);
         };
         document.PrintPage += (_, e) =>
         {
             if (e.Graphics != null)
             {
-                Draw(e.Graphics, layout, qr, PlaceContent(e.PageSettings.PrintableArea.Width));
+                Draw(e.Graphics, layout, qr, PlaceContent(pageWidth));
             }
         };
         return document;
+    }
+
+    /// <summary>The width of the paper set in the printer's preferences; the 72 mm page if it cannot be read.</summary>
+    private static int PrinterPaperWidth(PrinterSettings printer)
+    {
+        try
+        {
+            var width = printer.DefaultPageSettings.PaperSize.Width;
+            return width > 0 ? width : PageWidth;
+        }
+        catch (InvalidPrinterException)
+        {
+            return PageWidth;
+        }
     }
 
     /// <summary>Where the content column goes inside the printer's printable area, and how much it shrinks.</summary>
     public sealed record ContentPlacement(float OffsetX, float Scale);
 
     /// <summary>
-    /// With <c>OriginAtMargins = false</c> the drawing origin is the left edge of the printer's printable area.
-    /// A printable area wider than the 72 mm page is not trusted: the XP-80C reports 80 mm for an 80 mm page while
-    /// its head prints 72 mm, and centering in that width pushed the slip 4 mm right (2026-12-02). A narrower area
-    /// (a 58 mm printer) is real: the column is centered in it and shrunk evenly, so the measured line heights hold.
+    /// The 72 mm column is centered on the page (the printer's paper width), and shrunk evenly when the page is
+    /// narrower (a 58 mm printer), so the measured line heights still hold.
     /// </summary>
-    public static ContentPlacement PlaceContent(float printableAreaWidth)
+    public static ContentPlacement PlaceContent(float pageWidth)
     {
-        var available = printableAreaWidth > 0 ? Math.Min(printableAreaWidth, PageWidth) : PageWidth;
+        var available = pageWidth > 0 ? pageWidth : PageWidth;
         var scale = Math.Min(1f, available / PrintableWidth);
         return new ContentPlacement((available - (PrintableWidth * scale)) / 2f, scale);
     }
