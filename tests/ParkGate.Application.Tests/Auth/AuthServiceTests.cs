@@ -213,4 +213,25 @@ public sealed class AuthServiceTests
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe(Errors.Auth.InvalidCredentials.Code);
     }
+
+    [Fact]
+    public async Task AuthorizeSupervisorAsync_OnAnEntryDesk_JudgesTheApproversRoleNotTheDesk()
+    {
+        // T11.3: a desk filters the session's permissions, never the approver's role.
+        var desk = new Workstation("GATE-01", "Desk", WorkstationType.EntryDesk);
+        typeof(Workstation).GetProperty(nameof(Workstation.Id))!.SetValue(desk, 7);
+        _workstationSession.SetWorkstation(desk);
+        var op = new User("op", "Operator", _passwordHasher.HashPassword("oppass"), UserRole.Operator);
+        var sup = new User("sup", "Supervisor", _passwordHasher.HashPassword("suppass"), UserRole.Supervisor);
+        _users.AddRange([op, sup]);
+        _currentUserSession.SetUser(sup);
+        _currentUserSession.Has(Permission.OverrideDenial).ShouldBeFalse();
+
+        var approval = await _sut.AuthorizeSupervisorAsync("sup", "suppass");
+        var refused = await _sut.AuthorizeSupervisorAsync("op", "oppass");
+
+        approval.IsSuccess.ShouldBeTrue();
+        approval.Value.Token.ShouldNotBeNullOrWhiteSpace();
+        refused.Error.Code.ShouldBe(Errors.Auth.SupervisorRequired.Code);
+    }
 }

@@ -1402,6 +1402,12 @@ public partial class CheckInDeskControl : UserControl
         await LookupCardAsync();
     }
 
+    /// <summary>
+    /// True when voiding needs a supervisor's sign-in: always on a desk, whatever the role (ADR-034 rule 2), because a
+    /// desk never grants <see cref="Permission.VoidEntry"/> to the session.
+    /// </summary>
+    internal bool VoidNeedsSupervisorApproval => !_currentUser.Has(Permission.VoidEntry);
+
     public async Task VoidSelectedTodayEntryAsync()
     {
         if (_todayPanel.SelectedVoidableAttempt is not { } attempt)
@@ -1412,9 +1418,7 @@ public partial class CheckInDeskControl : UserControl
         string voidReason;
         string? approvalToken = null;
 
-        var isSupervisorOrAdmin = (_currentUser.IsInRole(UserRole.Supervisor) || _currentUser.IsInRole(UserRole.Admin));
-
-        if (!isSupervisorOrAdmin)
+        if (VoidNeedsSupervisorApproval)
         {
             var authDialog = _formFactory.Create<SupervisorAuthDialog>();
 

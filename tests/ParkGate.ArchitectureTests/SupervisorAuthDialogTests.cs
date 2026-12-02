@@ -161,7 +161,7 @@ public sealed class SupervisorAuthDialogTests
     public void SupervisorAuthDialog_WithoutAuthService_CannotBeCreated()
     {
         // R3.2: the old fallback approved as user 1 when no service was injected; R7.9 makes the service required.
-        Should.Throw<ArgumentNullException>(() => new SupervisorAuthDialog(null!, NSubstitute.Substitute.For<ParkGate.Application.Security.ICurrentUser>()));
+        Should.Throw<ArgumentNullException>(() => new SupervisorAuthDialog(null!));
     }
 
     private sealed class TestAuthService : IAuthService

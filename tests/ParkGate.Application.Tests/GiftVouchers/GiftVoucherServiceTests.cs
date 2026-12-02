@@ -899,4 +899,47 @@ public sealed class GiftVoucherServiceTests : IDisposable
             _currentWorkstation.SetWorkstation(_workstation);
         }
     }
+
+    // ── T11.3: on a desk every supervisor action asks for a fresh approval, even from a supervisor ──
+
+    [Fact]
+    public async Task IssueOverrideAsync_SupervisorLoggedInOnAnEntryDesk_WithoutApproval_IsRefused()
+    {
+        _currentUser.SetUser(_supervisorUser);
+
+        var result = await _sut.IssueOverrideAsync(new IssueGiftOverrideRequest(_holder.Id, "supervisor approves"));
+
+        result.Error.Code.ShouldBe(Errors.Auth.SupervisorRequired.Code);
+        _giftRepo.Vouchers.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(WorkstationType.EntryDesk)]
+    [InlineData(WorkstationType.GamesDesk)]
+    public async Task VoidAsync_SupervisorLoggedInOnADesk_WithoutApproval_IsRefused(WorkstationType desk)
+    {
+        var issued = await _sut.IssueAsync(new IssueGiftVoucherRequest(_holder.Id));
+        _currentUser.SetUser(_supervisorUser);
+
+        var result = await At(desk, () => _sut.VoidAsync(new VoidGiftVoucherRequest(issued.Value.ReceiptNo, "printing mistake")));
+
+        result.Error.Code.ShouldBe(Errors.General.Forbidden.Code);
+        _giftRepo.Vouchers.Single().Status.ShouldBe(GiftVoucherStatus.Issued);
+    }
+
+    [Fact]
+    public async Task IssueOverrideAsync_SupervisorLoggedInOnAnEntryDesk_WithApproval_RecordsTheApprover()
+    {
+        _currentUser.SetUser(_supervisorUser);
+        var uow = _uowFactory.CurrentUow;
+        uow.CurrentDbTime = new DateTime(2026, 10, 1, 10, 0, 0, DateTimeKind.Utc);
+        await _sut.IssueAsync(new IssueGiftVoucherRequest(_holder.Id));
+        uow.CurrentDbTime = new DateTime(2026, 10, 10, 10, 0, 0, DateTimeKind.Utc);
+
+        var result = await _sut.IssueOverrideAsync(
+            new IssueGiftOverrideRequest(_holder.Id, "supervisor approves", _approvals.Issue(_supervisorUser.Id, _workstation.Id)));
+
+        result.IsSuccess.ShouldBeTrue();
+        _giftRepo.Vouchers.Last().OverrideByUserId.ShouldBe(_supervisorUser.Id);
+    }
 }

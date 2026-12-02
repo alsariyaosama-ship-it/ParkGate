@@ -649,6 +649,12 @@ public partial class BeneficiariesControl : UserControl
         }
     }
 
+    /// <summary>
+    /// True when voiding needs a supervisor's sign-in: always on a desk, whatever the role (ADR-034 rule 2), because a
+    /// desk never grants <see cref="Permission.VoidEntry"/> to the session.
+    /// </summary>
+    internal bool VoidNeedsSupervisorApproval => !_currentUser.Has(Permission.VoidEntry);
+
     public async Task VoidSelectedHistoryEntryAsync()
     {
         if (!CanVoidSelectedHistory())
@@ -661,9 +667,7 @@ public partial class BeneficiariesControl : UserControl
         string voidReason;
         string? approvalToken = null;
 
-        var isSupervisorOrAdmin = (_currentUser.IsInRole(UserRole.Supervisor) || _currentUser.IsInRole(UserRole.Admin));
-
-        if (!isSupervisorOrAdmin)
+        if (VoidNeedsSupervisorApproval)
         {
             // Prompt supervisor re-auth
             var authDialog = _formFactory.Create<SupervisorAuthDialog>();
