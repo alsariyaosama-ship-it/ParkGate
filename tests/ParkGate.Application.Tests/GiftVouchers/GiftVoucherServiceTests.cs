@@ -271,21 +271,20 @@ public sealed class GiftVoucherServiceTests : IDisposable
         result.IsSuccess.ShouldBeTrue();
         result.Value.Value.ShouldBe(50m);
         result.Value.IsOverride.ShouldBeFalse();
-        result.Value.QrText.Length.ShouldBe(QrTokenFormat.DigitLength);
+        result.Value.QrText.Length.ShouldBe(ShortCardToken.DigitLength);
         _giftRepo.Vouchers.Count.ShouldBe(1);
     }
 
     [Fact]
-    public async Task IssueAsync_QrShouldVerifyWithGiftVoucherPurpose_AndFailWithEntryCardPurpose()
+    public async Task IssueAsync_PrintsTheShortGiftQrThatIsNeverAnEntryCard()
     {
+        // ADR-033: 40 digits starting with 3; the entry card's start with 2.
         var result = await _sut.IssueAsync(new IssueGiftVoucherRequest(_holder.Id));
         var qrText = result.Value.QrText;
 
-        var giftVerify = _verifier.Verify(qrText, QrPurpose.GiftVoucher);
-        var entryVerify = _verifier.Verify(qrText, QrPurpose.EntryCard);
-
-        giftVerify.Status.ShouldBe(QrVerifyStatus.Valid);
-        entryVerify.Status.ShouldBe(QrVerifyStatus.InvalidSignature);
+        ShortCardToken.TryDecode(qrText, out var token, QrPurpose.GiftVoucher).ShouldBeTrue();
+        token.ShouldBe(_giftRepo.Vouchers.Single().Token);
+        ShortCardToken.TryDecode(qrText, out _, QrPurpose.EntryCard).ShouldBeFalse();
     }
 
     [Fact]
@@ -553,6 +552,43 @@ public sealed class GiftVoucherServiceTests : IDisposable
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe(Errors.Gift.Forged.Code);
+    }
+
+    [Fact]
+    public async Task RedeemAsync_ShortEntryCardQr_ShouldReturnInvalidCode()
+    {
+        var result = await _sut.RedeemAsync(ShortCardToken.Encode(Guid.NewGuid(), QrPurpose.EntryCard));
+
+        result.IsFailure.ShouldBeTrue();
+        result.Error.Code.ShouldBe(Errors.Gift.InvalidCode.Code);
+    }
+
+    [Fact]
+    public async Task RedeemAsync_OldSigned203DigitQr_IsStillRedeemed()
+    {
+        var issued = await _sut.IssueAsync(new IssueGiftVoucherRequest(_holder.Id));
+        var voucher = _giftRepo.Vouchers.Single();
+        var oldQr = _signer.Encode(voucher.Token, voucher.ExpiresOn, QrPurpose.GiftVoucher);
+
+        var result = await _sut.RedeemAsync(oldQr);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.ReceiptNo.ShouldBe(issued.Value.ReceiptNo);
+    }
+
+    [Fact]
+    public async Task RedeemAsync_ShortQrOfAVoucherIssuedWithAnUntrustedKey_ReturnsInvalidCode()
+    {
+        using var otherSigner = new QrTokenSigner(ECDsa.Create(_ecKey.ExportParameters(true)), 99);
+        var issuingDesk = new GiftVoucherService(
+            _uowFactory, new RollingIntervalGiftEligibilityPolicy(), otherSigner, _verifier, _currentUser,
+            _currentWorkstation, _approvals, new IssueGiftOverrideRequestValidator(), new VoidGiftVoucherRequestValidator());
+        var issued = await issuingDesk.IssueAsync(new IssueGiftVoucherRequest(_holder.Id));
+
+        var result = await _sut.RedeemAsync(issued.Value.QrText);
+
+        result.IsFailure.ShouldBeTrue();
+        result.Error.Code.ShouldBe(Errors.Gift.InvalidCode.Code);
     }
 
     [Fact]

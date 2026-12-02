@@ -4,14 +4,15 @@ using System.Numerics;
 namespace ParkGate.Domain.EntryCards;
 
 /// <summary>
-/// The short entry-card QR (format 2, ADR-032): the digit <c>2</c> followed by the random 128-bit card id as 39 zero-padded
-/// decimal digits, 40 digits in all. A wedge scanner types it five times faster than the 203-digit signed format 1.
+/// The short QR (ADR-032): one purpose digit, <c>2</c> for an entry card and <c>3</c> for a gift voucher (ADR-033),
+/// followed by the random 128-bit id as 39 zero-padded decimal digits, 40 digits in all. One purpose is never read as the other. A wedge scanner types it five times faster than the 203-digit signed format 1.
 /// The card id is unguessable and every scan is checked against the database (expiry, revocation, signing key),
 /// so the signature is not needed on a desk that is always online.
 /// </summary>
 public static class ShortCardToken
 {
     public const char VersionDigit = '2';
+    public const char GiftVersionDigit = '3';
 
     private const int CardIdBytes = 16;
 
@@ -21,21 +22,21 @@ public static class ShortCardToken
     /// <summary>Length of the scanned text (40).</summary>
     public static readonly int DigitLength = 1 + CardIdDigits;
 
-    public static string Encode(Guid cardId)
+    public static string Encode(Guid cardId, QrPurpose purpose = QrPurpose.EntryCard)
     {
         Span<byte> bytes = stackalloc byte[CardIdBytes];
         cardId.TryWriteBytes(bytes, bigEndian: true, out _);
         var number = new BigInteger(bytes, isUnsigned: true, isBigEndian: true);
-        return VersionDigit + number.ToString("D" + CardIdDigits, CultureInfo.InvariantCulture);
+        return DigitFor(purpose) + number.ToString("D" + CardIdDigits, CultureInfo.InvariantCulture);
     }
 
     /// <summary>Accepts Latin and Arabic-Indic digits and ignores spaces and Enter at either end.</summary>
-    public static bool TryDecode(string? text, out Guid cardId)
+    public static bool TryDecode(string? text, out Guid cardId, QrPurpose purpose = QrPurpose.EntryCard)
     {
         cardId = Guid.Empty;
         if (!EntryCardQr.TryNormalizeDigits(text, out var digits)
             || digits.Length != DigitLength
-            || digits[0] != VersionDigit)
+            || digits[0] != DigitFor(purpose))
         {
             return false;
         }
@@ -53,6 +54,13 @@ public static class ShortCardToken
         cardId = new Guid(bytes, bigEndian: true);
         return true;
     }
+
+    private static char DigitFor(QrPurpose purpose) => purpose switch
+    {
+        QrPurpose.EntryCard => VersionDigit,
+        QrPurpose.GiftVoucher => GiftVersionDigit,
+        _ => throw new ArgumentOutOfRangeException(nameof(purpose)),
+    };
 }
 
 /// <summary>What the desk needs to know about a scanned entry-card QR before asking the scan service.</summary>

@@ -61,3 +61,28 @@ public sealed class ShortCardTokenTests
         EntryCardQr.LooksLikeToken("123456").ShouldBeFalse();
     }
 }
+
+public sealed class ShortGiftTokenTests
+{
+    [Fact]
+    public void Encode_GiftVoucher_StartsWith3AndRoundTripsOnlyAsAGift()
+    {
+        var id = Guid.NewGuid();
+
+        var text = ShortCardToken.Encode(id, QrPurpose.GiftVoucher);
+
+        text.Length.ShouldBe(ShortCardToken.DigitLength);
+        text[0].ShouldBe('3');
+        ShortCardToken.TryDecode(text, out var decoded, QrPurpose.GiftVoucher).ShouldBeTrue();
+        decoded.ShouldBe(id);
+        ShortCardToken.TryDecode(text, out _).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void TryDecode_EntryCardAsGift_ReturnsFalse()
+    {
+        var card = ShortCardToken.Encode(Guid.NewGuid());
+
+        ShortCardToken.TryDecode(card, out _, QrPurpose.GiftVoucher).ShouldBeFalse();
+    }
+}

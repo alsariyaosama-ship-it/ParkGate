@@ -131,7 +131,8 @@ public sealed class GiftVoucherService : IGiftVoucherService
 
         var token = QrTokenSigner.NewCardId();
         var expiresOn = businessDate;
-        var qrText = _signer.Encode(token, expiresOn, QrPurpose.GiftVoucher);
+        // The short QR (ADR-033); the signer still names the issuing key, which redeeming checks is trusted.
+        var qrText = ShortCardToken.Encode(token, QrPurpose.GiftVoucher);
 
         var voucher = GiftVoucher.Issue(
             token,
@@ -246,7 +247,8 @@ public sealed class GiftVoucherService : IGiftVoucherService
 
         var token = QrTokenSigner.NewCardId();
         var expiresOn = businessDate;
-        var qrText = _signer.Encode(token, expiresOn, QrPurpose.GiftVoucher);
+        // The short QR (ADR-033); the signer still names the issuing key, which redeeming checks is trusted.
+        var qrText = ShortCardToken.Encode(token, QrPurpose.GiftVoucher);
 
         var isActualOverride = !decision.IsEligible;
         var overrideByUserId = isActualOverride ? (int?)approverUserId : null;
@@ -305,6 +307,11 @@ public sealed class GiftVoucherService : IGiftVoucherService
             return actor.Error;
         }
 
+        if (ShortCardToken.TryDecode(scannedText, out var shortToken, QrPurpose.GiftVoucher))
+        {
+            return await ConcurrencyRetry.RunAsync(retryCt => RedeemOnceAsync(shortToken, signedExpiry: null, actor.Value, retryCt), ct);
+        }
+
         var verifyResult = _verifier.Verify(scannedText, QrPurpose.GiftVoucher);
 
         if (verifyResult.Status == QrVerifyStatus.Unreadable || verifyResult.Status == QrVerifyStatus.UnknownKey)
@@ -319,24 +326,30 @@ public sealed class GiftVoucherService : IGiftVoucherService
 
         var token = verifyResult.Token!;
 
-        return await ConcurrencyRetry.RunAsync(retryCt => RedeemOnceAsync(token, actor.Value, retryCt), ct);
+        return await ConcurrencyRetry.RunAsync(retryCt => RedeemOnceAsync(token.CardId, token.ExpiresOn, actor.Value, retryCt), ct);
     }
 
     /// <summary>One attempt on a fresh unit of work; <see cref="ConcurrencyRetry"/> repeats it after a lost race (ADR-026).</summary>
-    private async Task<Result<GiftRedemptionDto>> RedeemOnceAsync(EntryCardToken token, Actor actor, CancellationToken ct)
+    /// <param name="signedExpiry">The expiry signed into an old 203-digit QR; null for the short QR (ADR-033).</param>
+    private async Task<Result<GiftRedemptionDto>> RedeemOnceAsync(Guid token, DateOnly? signedExpiry, Actor actor, CancellationToken ct)
     {
         await using var uow = _uowFactory.Create();
         await uow.BeginTransactionAsync(ct);
 
-        var voucher = await uow.GiftVouchers.GetByTokenForUpdateAsync(token.CardId, ct);
+        var voucher = await uow.GiftVouchers.GetByTokenForUpdateAsync(token, ct);
         if (voucher is null)
         {
             return Errors.Gift.NotFound;
         }
 
-        if (voucher.ExpiresOn != token.ExpiresOn)
+        if (signedExpiry is not null && voucher.ExpiresOn != signedExpiry)
         {
             return Errors.Gift.Forged;
+        }
+
+        if (signedExpiry is null && !_verifier.IsTrustedKey(voucher.KeyId))
+        {
+            return Errors.Gift.InvalidCode;
         }
 
         var nowUtc = await uow.GetDbUtcNowAsync(ct);
