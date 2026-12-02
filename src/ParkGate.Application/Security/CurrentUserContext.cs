@@ -4,11 +4,13 @@ using ParkGate.Domain.Enums;
 namespace ParkGate.Application.Security;
 
 /// <summary>
-/// In-memory singleton context managing the active user session.
+/// In-memory singleton context managing the active user session. Permissions are the role's permissions
+/// filtered by the current workstation's type (<see cref="WorkstationPolicy"/>, ADR-034).
 /// </summary>
-public sealed class CurrentUserContext : ICurrentUserSession
+public sealed class CurrentUserContext(ICurrentWorkstation workstation) : ICurrentUserSession
 {
     private readonly object _lock = new();
+    private readonly ICurrentWorkstation _workstation = workstation ?? throw new ArgumentNullException(nameof(workstation));
 
     public int? UserId { get; private set; }
     public string? UserName { get; private set; }
@@ -58,7 +60,7 @@ public sealed class CurrentUserContext : ICurrentUserSession
     {
         lock (_lock)
         {
-            return Role.HasValue && RolePermissions.HasPermission(Role.Value, permission);
+            return Role.HasValue && Grants(Role.Value, permission);
         }
     }
 
@@ -66,12 +68,7 @@ public sealed class CurrentUserContext : ICurrentUserSession
     {
         lock (_lock)
         {
-            if (!Role.HasValue)
-            {
-                return false;
-            }
-
-            return permissions.Any(p => RolePermissions.HasPermission(Role.Value, p));
+            return Role.HasValue && permissions.Any(p => Grants(Role.Value, p));
         }
     }
 
@@ -82,4 +79,7 @@ public sealed class CurrentUserContext : ICurrentUserSession
             return Role.HasValue && Role.Value == role;
         }
     }
+
+    private bool Grants(UserRole role, Permission permission) =>
+        RolePermissions.HasPermission(role, permission) && WorkstationPolicy.Allows(_workstation.Type, permission);
 }

@@ -15,14 +15,15 @@ public sealed class AuthServiceTests
     private readonly List<Workstation> _workstations = [];
     private readonly FakeAppSettingRepository _settings = new();
     private readonly FakePasswordHasher _passwordHasher = new();
-    private readonly CurrentUserContext _currentUserSession = new();
     private readonly CurrentWorkstationContext _workstationSession = new("GATE-01");
+    private readonly CurrentUserContext _currentUserSession;
     private readonly FakeUnitOfWorkFactory _uowFactory;
 
     private readonly AuthService _sut;
 
     public AuthServiceTests()
     {
+        _currentUserSession = new CurrentUserContext(_workstationSession);
         _uowFactory = new FakeUnitOfWorkFactory(_users, _workstations, _settings);
 
         _sut = new AuthService(

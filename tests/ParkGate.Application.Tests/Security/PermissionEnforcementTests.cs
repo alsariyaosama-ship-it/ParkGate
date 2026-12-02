@@ -40,7 +40,7 @@ public sealed class PermissionEnforcementTests
     private readonly List<AgeCategory> _categories = [];
     private readonly FakeAppSettingRepository _settings = new();
     private readonly FakePasswordHasher _passwordHasher = new();
-    private readonly CurrentUserContext _operatorUser = new();
+    private readonly CurrentUserContext _operatorUser = TestSessions.OnEntryDesk();
     private readonly CurrentWorkstationContext _currentWorkstation = new("GATE-01");
     private readonly FakeUnitOfWorkFactory _uowFactory;
 

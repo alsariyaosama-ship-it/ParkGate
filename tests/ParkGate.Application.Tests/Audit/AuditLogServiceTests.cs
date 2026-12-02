@@ -10,7 +10,7 @@ namespace ParkGate.Application.Tests.Audit;
 /// <summary>R5.20: the audit trail can be searched and read on screen.</summary>
 public sealed class AuditLogServiceTests
 {
-    private readonly CurrentUserContext _currentUser = new();
+    private readonly CurrentUserContext _currentUser = TestSessions.OnOffice();
     private readonly FakeUnitOfWorkFactory _uowFactory;
     private readonly AuditLogService _sut;
     private readonly User _operator;

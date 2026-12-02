@@ -20,7 +20,7 @@ public sealed class BeneficiaryServiceTests
     private readonly List<EntryAttempt> _attempts = [];
     private readonly List<AgeCategory> _categories = [];
     private readonly FakeAppSettingRepository _settings = new();
-    private readonly CurrentUserContext _currentUser = new();
+    private readonly CurrentUserContext _currentUser = TestSessions.OnEntryDesk();
     private readonly CurrentWorkstationContext _currentWorkstation = new("DESK-01");
     private readonly FakeUnitOfWorkFactory _uowFactory;
     private readonly IEntryEligibilityPolicy _policy = new RollingWindowEligibilityPolicy();
@@ -263,8 +263,23 @@ public sealed class BeneficiaryServiceTests
     }
 
     [Fact]
+    public async Task UpdateAsync_SupervisorOnAnEntryDesk_IsForbidden()
+    {
+        // ADR-034: visitors are managed only from the office, whatever the role.
+        _currentUser.SetUser(2, "supervisor1", "Supervisor", UserRole.Supervisor);
+        var holder = new Beneficiary(Guid.NewGuid(), _org.Id, CardNumber.Create("CARD-DESK"), "Name", PhoneNumber.Create("0912345678"));
+        _beneficiaries.Add(holder);
+
+        var result = await _sut.UpdateAsync(new UpdateBeneficiaryRequest(holder.Id, _org.Id, "CARD-DESK", "Other Name", "0912345678"));
+
+        result.Error.Code.ShouldBe(Errors.General.Forbidden.Code);
+        holder.FullName.ShouldBe("Name");
+    }
+
+    [Fact]
     public async Task UpdateAsync_WhenUserIsSupervisor_ShouldSucceedAndAudit()
     {
+        _currentUser.MoveTo(WorkstationType.Office);
         _currentUser.SetUser(2, "supervisor1", "Supervisor", UserRole.Supervisor);
 
         var card = CardNumber.Create("CARD-ORIGINAL");
@@ -290,6 +305,7 @@ public sealed class BeneficiaryServiceTests
     [Fact]
     public async Task UpdateAsync_WhenCardNumberChanges_ShouldAuditOldAndNewCardNumber()
     {
+        _currentUser.MoveTo(WorkstationType.Office);
         _currentUser.SetUser(2, "supervisor1", "Supervisor", UserRole.Supervisor);
         var holder = new Beneficiary(Guid.NewGuid(), _org.Id, CardNumber.Create("CARD-OLD"), "Name", PhoneNumber.Create("0912345678"));
         _beneficiaries.Add(holder);
@@ -304,6 +320,7 @@ public sealed class BeneficiaryServiceTests
     [Fact]
     public async Task UpdateAsync_WhenCardNumberIsUnchanged_ShouldAuditWithoutCardDetails()
     {
+        _currentUser.MoveTo(WorkstationType.Office);
         _currentUser.SetUser(2, "supervisor1", "Supervisor", UserRole.Supervisor);
         var holder = new Beneficiary(Guid.NewGuid(), _org.Id, CardNumber.Create("CARD-SAME"), "Name", PhoneNumber.Create("0912345678"));
         _beneficiaries.Add(holder);
@@ -317,6 +334,7 @@ public sealed class BeneficiaryServiceTests
     [Fact]
     public async Task ChangeStatusAsync_WhenSuspended_ShouldUpdateStatusAndAudit()
     {
+        _currentUser.MoveTo(WorkstationType.Office);
         _currentUser.SetUser(2, "supervisor1", "Supervisor", UserRole.Supervisor);
 
         var card = CardNumber.Create("CARD-1");
@@ -465,6 +483,7 @@ public sealed class BeneficiaryServiceTests
     [Fact]
     public async Task UpdateAsync_WithNoPhoneAndNoCity_ShouldClearBoth()
     {
+        _currentUser.MoveTo(WorkstationType.Office);
         _currentUser.SetUser(2, "supervisor1", "Supervisor", UserRole.Supervisor);
         var city = _uowFactory.CurrentUow.CitiesFake.Add("الخمس", 1);
         var holder = new Beneficiary(Guid.NewGuid(), _org.Id, CardNumber.Create("CARD-CLR"), "Name", PhoneNumber.Create("0912345678"), cityId: city.Id);
@@ -481,6 +500,7 @@ public sealed class BeneficiaryServiceTests
     [Fact]
     public async Task UpdateAsync_KeepingAnInactiveCurrentCity_ShouldSucceed()
     {
+        _currentUser.MoveTo(WorkstationType.Office);
         _currentUser.SetUser(2, "supervisor1", "Supervisor", UserRole.Supervisor);
         var inactive = _uowFactory.CurrentUow.CitiesFake.Add("زليتن", 2, isActive: false);
         var holder = new Beneficiary(Guid.NewGuid(), _org.Id, CardNumber.Create("CARD-KEEP"), "Name", null, cityId: inactive.Id);
@@ -496,6 +516,7 @@ public sealed class BeneficiaryServiceTests
     [Fact]
     public async Task UpdateAsync_SwitchingToAnInactiveCity_ShouldReturnCityNotFound()
     {
+        _currentUser.MoveTo(WorkstationType.Office);
         _currentUser.SetUser(2, "supervisor1", "Supervisor", UserRole.Supervisor);
         var active = _uowFactory.CurrentUow.CitiesFake.Add("الخمس", 1);
         var inactive = _uowFactory.CurrentUow.CitiesFake.Add("زليتن", 2, isActive: false);

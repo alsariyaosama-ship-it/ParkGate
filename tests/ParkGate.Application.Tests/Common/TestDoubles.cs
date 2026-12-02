@@ -750,7 +750,43 @@ public static class TestSettings
         new SettingsService(
             store,
             new FakeUnitOfWorkFactory(appSettings: store),
-            new CurrentUserContext(),
+            new CurrentUserContext(new CurrentWorkstationContext("TEST")),
             new CurrentWorkstationContext("TEST"),
             new UpdateSettingsRequestValidator());
+}
+
+/// <summary>User sessions on a workstation of a given type (ADR-034: the type filters the role's permissions).</summary>
+public static class TestSessions
+{
+    public static CurrentWorkstationContext Workstation(WorkstationType type, string machineName = "TEST")
+    {
+        var workstation = new CurrentWorkstationContext(machineName);
+        workstation.SetWorkstation(1, machineName, machineName, type);
+        return workstation;
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CurrentUserContext, CurrentWorkstationContext> Desks = new();
+
+    public static CurrentUserContext User(WorkstationType type)
+    {
+        var workstation = Workstation(type);
+        var user = new CurrentUserContext(workstation);
+        Desks.Add(user, workstation);
+        return user;
+    }
+
+    /// <summary>Moves a session made by <see cref="User"/> to a workstation of another type.</summary>
+    public static void MoveTo(this CurrentUserContext user, WorkstationType type)
+    {
+        if (!Desks.TryGetValue(user, out var workstation))
+        {
+            throw new InvalidOperationException("Create the session with TestSessions.User to move it.");
+        }
+
+        workstation.SetWorkstation(1, workstation.MachineName, workstation.MachineName, type);
+    }
+
+    public static CurrentUserContext OnEntryDesk() => User(WorkstationType.EntryDesk);
+
+    public static CurrentUserContext OnOffice() => User(WorkstationType.Office);
 }

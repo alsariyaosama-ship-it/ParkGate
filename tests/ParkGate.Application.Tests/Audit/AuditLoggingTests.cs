@@ -42,7 +42,7 @@ public sealed class AuditLoggingTests
     private readonly List<AgeCategory> _categories = [];
     private readonly FakeAppSettingRepository _settings = new();
     private readonly FakePasswordHasher _passwordHasher = new();
-    private readonly CurrentUserContext _currentUser = new();
+    private readonly CurrentUserContext _currentUser = TestSessions.OnOffice();
     private readonly CurrentWorkstationContext _currentWorkstation = new("GATE-01");
     private readonly SupervisorApprovalStore _approvals = new();
     private readonly FakeUnitOfWorkFactory _uowFactory;
@@ -118,7 +118,8 @@ public sealed class AuditLoggingTests
             new UpdateBeneficiaryRequestValidator(),
             new ChangeBeneficiaryStatusRequestValidator());
 
-        // Register holder
+        // Register holder: a new visitor is registered at the entry desk (ADR-034)
+        _currentUser.MoveTo(WorkstationType.EntryDesk);
         var reg = await benService.RegisterAsync(new RegisterBeneficiaryRequest(
             OrganizationId: 1,
             CardNumber: "12345",
@@ -131,7 +132,8 @@ public sealed class AuditLoggingTests
         reg.IsSuccess.ShouldBeTrue();
         _uowFactory.CurrentUow.AuditRowsAtLastSave.ShouldContain(w => w.Action == "BeneficiaryRegistered" && w.EntityName == nameof(Beneficiary));
 
-        // Update holder
+        // Update holder: visitors are managed from the office
+        _currentUser.MoveTo(WorkstationType.Office);
         var update = await benService.UpdateAsync(new UpdateBeneficiaryRequest(
             Id: reg.Value.Id,
             OrganizationId: 1,
@@ -163,6 +165,7 @@ public sealed class AuditLoggingTests
         react.IsSuccess.ShouldBeTrue();
 
         // Check-in granted
+        _currentUser.MoveTo(WorkstationType.EntryDesk);
         var checkInService = new CheckInService(
             _uowFactory,
             new RollingWindowEligibilityPolicy(),
@@ -194,7 +197,8 @@ public sealed class AuditLoggingTests
         // Void entry
         var voidRes = await checkInService.VoidEntryAsync(new VoidEntryRequest(
             AttemptId: entry.Value.AttemptId,
-            Reason: "خطأ في تسجيل عدد المرافقين"));
+            Reason: "خطأ في تسجيل عدد المرافقين"),
+            approvalToken: _approvals.Issue(1, _currentWorkstation.WorkstationId));
 
         voidRes.IsSuccess.ShouldBeTrue();
         _uowFactory.CurrentUow.AuditRowsAtLastSave.ShouldContain(w => w.Action == "EntryVoided" && w.EntityName == nameof(EntryAttempt));

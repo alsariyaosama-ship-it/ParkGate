@@ -31,7 +31,7 @@ public sealed class ManagementServicesTests
     private readonly List<AgeCategory> _categories = [];
     private readonly FakeAppSettingRepository _settings = new();
     private readonly FakePasswordHasher _passwordHasher = new();
-    private readonly CurrentUserContext _currentUser = new();
+    private readonly CurrentUserContext _currentUser = TestSessions.OnOffice();
     private readonly CurrentWorkstationContext _currentWorkstation = new("ADMIN-PC");
     private readonly FakeUnitOfWorkFactory _uowFactory;
 

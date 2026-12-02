@@ -17,7 +17,7 @@ public sealed class OrganizationPolicyTests
 {
     private readonly List<Organization> _organizations = [];
     private readonly List<AgeCategory> _categories = [];
-    private readonly CurrentUserContext _currentUser = new();
+    private readonly CurrentUserContext _currentUser = TestSessions.OnOffice();
     private readonly CurrentWorkstationContext _workstation = new("WS-1");
     private readonly FakeUnitOfWorkFactory _uowFactory;
     private readonly OrganizationService _orgSut;

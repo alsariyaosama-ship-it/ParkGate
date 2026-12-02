@@ -22,7 +22,8 @@ public sealed class VoidEntryGiftTests
     private readonly List<Beneficiary> _beneficiaries = [];
     private readonly List<EntryAttempt> _attempts = [];
     private readonly FakeGiftVoucherRepository _gifts = new();
-    private readonly CurrentUserContext _currentUser = new();
+    private readonly CurrentUserContext _currentUser = TestSessions.OnEntryDesk();
+    private readonly SupervisorApprovalStore _approvals = new();
     private readonly FakeUnitOfWorkFactory _uowFactory;
     private readonly CheckInService _sut;
     private readonly Organization _org;
@@ -49,7 +50,7 @@ public sealed class VoidEntryGiftTests
 
         _sut = new CheckInService(
             _uowFactory, new RollingWindowEligibilityPolicy(), _currentUser, currentWorkstation,
-            TestSettings.Over(settings), new SupervisorApprovalStore(),
+            TestSettings.Over(settings), _approvals,
             new RecordEntryRequestValidator(), new OverrideEntryRequestValidator(), new VoidEntryRequestValidator());
 
         _holder = new Beneficiary(Guid.NewGuid(), _org.Id, CardNumber.Create("CARD-1"), "Ali Salem", PhoneNumber.Create("0912345678"));
@@ -65,7 +66,7 @@ public sealed class VoidEntryGiftTests
         var gift = Gift(_now.AddHours(-1), _today);
         _holder.RecordGiftIssued(gift.IssuedAtUtc);
 
-        var result = await _sut.VoidEntryAsync(new VoidEntryRequest(entry.Id, Reason));
+        var result = await _sut.VoidEntryAsync(new VoidEntryRequest(entry.Id, Reason), Approval());
 
         result.IsSuccess.ShouldBeTrue();
         entry.IsVoided.ShouldBeTrue();
@@ -83,7 +84,7 @@ public sealed class VoidEntryGiftTests
         var gift = Gift(_now.AddHours(-1), _today);
         gift.Redeem(2, 1, _now.AddMinutes(-30), _today);
 
-        var result = await _sut.VoidEntryAsync(new VoidEntryRequest(entry.Id, Reason));
+        var result = await _sut.VoidEntryAsync(new VoidEntryRequest(entry.Id, Reason), Approval());
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe(Errors.CheckIn.GiftAlreadyRedeemed.Code);
@@ -99,7 +100,7 @@ public sealed class VoidEntryGiftTests
         var gift = Gift(_now.AddHours(-1), _today);
         gift.Redeem(2, 1, _now.AddMinutes(-30), _today);
 
-        var result = await _sut.VoidEntryAsync(new VoidEntryRequest(second.Id, Reason));
+        var result = await _sut.VoidEntryAsync(new VoidEntryRequest(second.Id, Reason), Approval());
 
         result.IsSuccess.ShouldBeTrue("the gift still rests on the other entry");
         second.IsVoided.ShouldBeTrue();
@@ -113,7 +114,7 @@ public sealed class VoidEntryGiftTests
         Gift(_now.AddDays(-1), yesterday).Redeem(2, 1, _now.AddDays(-1).AddHours(1), yesterday);
         var entry = Entry(_now.AddHours(-2), _today);
 
-        var result = await _sut.VoidEntryAsync(new VoidEntryRequest(entry.Id, Reason));
+        var result = await _sut.VoidEntryAsync(new VoidEntryRequest(entry.Id, Reason), Approval());
 
         result.IsSuccess.ShouldBeTrue();
         entry.IsVoided.ShouldBeTrue();
@@ -133,4 +134,7 @@ public sealed class VoidEntryGiftTests
         _gifts.Add(voucher);
         return voucher;
     }
+
+    /// <summary>On a desk a supervisor action always needs a fresh approval (ADR-034).</summary>
+    private string Approval() => _approvals.Issue(2, 1);
 }

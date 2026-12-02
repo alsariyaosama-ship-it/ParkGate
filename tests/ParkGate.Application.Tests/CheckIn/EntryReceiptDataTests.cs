@@ -19,7 +19,8 @@ public sealed class EntryReceiptDataTests
     private readonly List<EntryAttempt> _attempts = [];
     private readonly List<AgeCategory> _categories = [];
     private readonly FakeAppSettingRepository _settings = new();
-    private readonly CurrentUserContext _currentUser = new();
+    private readonly CurrentUserContext _currentUser = TestSessions.OnEntryDesk();
+    private readonly SupervisorApprovalStore _approvals = new();
     private readonly CurrentWorkstationContext _currentWorkstation = new("DESK-01");
     private readonly CheckInService _sut;
 
@@ -66,7 +67,7 @@ public sealed class EntryReceiptDataTests
             new FakeUnitOfWorkFactory(_users, _workstations, _settings, _organizations, _beneficiaries, _attempts, _categories),
             new RollingWindowEligibilityPolicy(),
             _currentUser,
-            _currentWorkstation, TestSettings.Over(_settings), new SupervisorApprovalStore(),
+            _currentWorkstation, TestSettings.Over(_settings), _approvals,
             new RecordEntryRequestValidator(),
             new OverrideEntryRequestValidator(),
             new VoidEntryRequestValidator());
@@ -134,7 +135,7 @@ public sealed class EntryReceiptDataTests
         var first = await _sut.RecordEntryAsync(new RecordEntryRequest(_holder.Id));
         _currentUser.SetUser(_users.First(u => u.UserName == "sup1"));
 
-        var result = await _sut.OverrideEntryAsync(new OverrideEntryRequest(_holder.Id, "حالة خاصة جدا",
+        var result = await _sut.OverrideEntryAsync(new OverrideEntryRequest(_holder.Id, "حالة خاصة جدا", SupervisorApprovalToken: Approval(),
             Companions: [new(_adult.Id, 2), new(_infant.Id, 1)]));
 
         result.IsSuccess.ShouldBeTrue();
@@ -142,6 +143,10 @@ public sealed class EntryReceiptDataTests
         result.Value.CountedPersons.ShouldBe(3);
         result.Value.Companions.Select(c => c.CategoryName).ShouldBe(["بالغ", "رضيع"]);
     }
+
+    /// <summary>On a desk a supervisor action always needs a fresh approval (ADR-034).</summary>
+    private string Approval() => _approvals.Issue(_currentUser.UserId!.Value, _currentWorkstation.WorkstationId);
+
 }
 
 public sealed class EntryPersonCountingTests

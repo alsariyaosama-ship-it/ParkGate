@@ -20,7 +20,7 @@ public sealed class CheckInServiceTests
     private readonly List<EntryAttempt> _attempts = [];
     private readonly List<AgeCategory> _categories = [];
     private readonly FakeAppSettingRepository _settings = new();
-    private readonly CurrentUserContext _currentUser = new();
+    private readonly CurrentUserContext _currentUser = TestSessions.OnEntryDesk();
     private readonly CurrentWorkstationContext _currentWorkstation = new("DESK-01");
     private readonly SupervisorApprovalStore _approvals = new();
     private readonly FakeUnitOfWorkFactory _uowFactory;
@@ -152,7 +152,7 @@ public sealed class CheckInServiceTests
         holder.RecordGrantedEntry(_uowFactory.CurrentUow.CurrentDbTime.AddHours(-1));
         _beneficiaries.Add(holder);
 
-        var request = new OverrideEntryRequest(holder.Id, "Special visit authorized by management");
+        var request = new OverrideEntryRequest(holder.Id, "Special visit authorized by management", SupervisorApprovalToken: Approval());
         var result = await _sut.OverrideEntryAsync(request);
 
         result.IsSuccess.ShouldBeTrue();
@@ -170,7 +170,7 @@ public sealed class CheckInServiceTests
         holder.Block("Card stolen reported");
         _beneficiaries.Add(holder);
 
-        var request = new OverrideEntryRequest(holder.Id, "Attempting override on blocked card");
+        var request = new OverrideEntryRequest(holder.Id, "Attempting override on blocked card", SupervisorApprovalToken: Approval());
         var result = await _sut.OverrideEntryAsync(request);
 
         result.IsFailure.ShouldBeTrue();
@@ -201,7 +201,7 @@ public sealed class CheckInServiceTests
 
         // Void the latest entry
         var voidRequest = new VoidEntryRequest(attempt2.Id, "Operator recorded wrong beneficiary");
-        var result = await _sut.VoidEntryAsync(voidRequest);
+        var result = await _sut.VoidEntryAsync(voidRequest, Approval());
 
         result.IsSuccess.ShouldBeTrue();
         attempt2.IsVoided.ShouldBeTrue();
@@ -385,7 +385,7 @@ public sealed class CheckInServiceTests
         holder.RecordGrantedEntry(_uowFactory.CurrentUow.CurrentDbTime.AddHours(-1));
         _beneficiaries.Add(holder);
 
-        var result = await _sut.OverrideEntryAsync(new OverrideEntryRequest(holder.Id, "حالة خاصة جدا"));
+        var result = await _sut.OverrideEntryAsync(new OverrideEntryRequest(holder.Id, "حالة خاصة جدا", SupervisorApprovalToken: Approval()));
 
         result.IsSuccess.ShouldBeTrue();
         _uowFactory.CurrentUow.AuditActionsAtCommit.ShouldContain("EntryOverridden");
@@ -403,7 +403,7 @@ public sealed class CheckInServiceTests
             Guid.NewGuid(), holder.Id, _org.Id, now, DateOnly.FromDateTime(now), 720, now.AddHours(12), 1, 1, EntryChannel.Desk);
         _attempts.Add(attempt);
 
-        var result = await _sut.VoidEntryAsync(new VoidEntryRequest(attempt.Id, "إدخال بالخطأ"));
+        var result = await _sut.VoidEntryAsync(new VoidEntryRequest(attempt.Id, "إدخال بالخطأ"), Approval());
 
         result.IsSuccess.ShouldBeTrue();
         _uowFactory.CurrentUow.AuditActionsAtCommit.ShouldContain("EntryVoided");
@@ -420,7 +420,7 @@ public sealed class CheckInServiceTests
         _beneficiaries.Add(holder);
         const string reason = "قال \"نعم\" عند C:\\الباب";
 
-        var result = await _sut.OverrideEntryAsync(new OverrideEntryRequest(holder.Id, reason));
+        var result = await _sut.OverrideEntryAsync(new OverrideEntryRequest(holder.Id, reason, SupervisorApprovalToken: Approval()));
 
         result.IsSuccess.ShouldBeTrue();
         var details = _uowFactory.CurrentUow.AuditLogRows.First(w => w.Action == "EntryOverridden").DetailsJson;
@@ -442,7 +442,7 @@ public sealed class CheckInServiceTests
         _attempts.Add(attempt);
         const string reason = "خطأ \"إدخال\" \\ مكرر";
 
-        var result = await _sut.VoidEntryAsync(new VoidEntryRequest(attempt.Id, reason));
+        var result = await _sut.VoidEntryAsync(new VoidEntryRequest(attempt.Id, reason), Approval());
 
         result.Error.Code.ShouldBe(Error.None.Code);
         var details = _uowFactory.CurrentUow.AuditLogRows.First(w => w.Action == "EntryVoided").DetailsJson;
@@ -638,7 +638,7 @@ public sealed class CheckInServiceTests
         var holder = new Beneficiary(Guid.NewGuid(), _org.Id, CardNumber.Create("CARD-DAY"), "Ali Salem", PhoneNumber.Create("0912345678"));
         _beneficiaries.Add(holder);
 
-        var result = await _sut.OverrideEntryAsync(new OverrideEntryRequest(holder.Id, "Visit agreed with the fund"));
+        var result = await _sut.OverrideEntryAsync(new OverrideEntryRequest(holder.Id, "Visit agreed with the fund", SupervisorApprovalToken: Approval()));
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.Result.ShouldBe(EntryResult.Overridden);
@@ -653,8 +653,11 @@ public sealed class CheckInServiceTests
         holder.Block("Card stolen reported");
         _beneficiaries.Add(holder);
 
-        var result = await _sut.OverrideEntryAsync(new OverrideEntryRequest(holder.Id, "Attempting override on blocked card"));
+        var result = await _sut.OverrideEntryAsync(new OverrideEntryRequest(holder.Id, "Attempting override on blocked card", SupervisorApprovalToken: Approval()));
 
         result.Error.Code.ShouldBe(Errors.CheckIn.OverrideNotAllowed.Code);
     }
+
+    /// <summary>On a desk a supervisor action always needs a fresh approval (ADR-034).</summary>
+    private string Approval() => _approvals.Issue(2, 1);
 }

@@ -32,8 +32,8 @@ public sealed class GiftVoucherServiceTests : IDisposable
     private readonly List<AgeCategory> _categories = [];
     private readonly FakeGiftVoucherRepository _giftRepo = new();
     private readonly FakeAppSettingRepository _settings = new();
-    private readonly CurrentUserContext _currentUser = new();
     private readonly CurrentWorkstationContext _currentWorkstation = new("DESK-01");
+    private readonly CurrentUserContext _currentUser;
     private readonly SupervisorApprovalStore _approvals = new();
     private readonly FakeUnitOfWorkFactory _uowFactory;
     private readonly GiftVoucherService _sut;
@@ -46,6 +46,7 @@ public sealed class GiftVoucherServiceTests : IDisposable
 
     public GiftVoucherServiceTests()
     {
+        _currentUser = new CurrentUserContext(_currentWorkstation);
         _ecKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         _signer = new QrTokenSigner(ECDsa.Create(_ecKey.ExportParameters(true)), KeyId);
         _verifier = new QrTokenVerifier([new QrPublicKey(KeyId, _ecKey.ExportSubjectPublicKeyInfo())]);
@@ -171,7 +172,8 @@ public sealed class GiftVoucherServiceTests : IDisposable
         _currentUser.SetUser(_supervisorUser);
         var holder = HolderWithoutEntryToday();
 
-        var result = await _sut.IssueOverrideAsync(new IssueGiftOverrideRequest(holder.Id, "استثناء من الإدارة", null));
+        var result = await _sut.IssueOverrideAsync(
+            new IssueGiftOverrideRequest(holder.Id, "استثناء من الإدارة", _approvals.Issue(_supervisorUser.Id, _workstation.Id)));
 
         result.Error.ShouldBe(Errors.Gift.OverrideNotAllowed);
         _giftRepo.Vouchers.ShouldBeEmpty();
@@ -241,11 +243,11 @@ public sealed class GiftVoucherServiceTests : IDisposable
         typeof(User).GetProperty(nameof(User.Id))!.SetValue(adminUser, 99);
 
         // Switch to a user with no IssueGift permission by creating a new context
-        var noPermUser = new CurrentUserContext();
+        var noPermUser = new CurrentUserContext(_currentWorkstation);
         var restrictedUser = new User("viewer", "Viewer", "hash", UserRole.Operator);
         typeof(User).GetProperty(nameof(User.Id))!.SetValue(restrictedUser, 10);
         // Operator has IssueGift, so use a raw context with no user set (not logged in)
-        var emptyUser = new CurrentUserContext();
+        var emptyUser = new CurrentUserContext(_currentWorkstation);
 
         var sut = new GiftVoucherService(
             _uowFactory,
@@ -324,7 +326,7 @@ public sealed class GiftVoucherServiceTests : IDisposable
         var voucherId = issueResult.Value.ReceiptNo;
 
         _currentUser.SetUser(_supervisorUser);
-        await _sut.VoidAsync(new VoidGiftVoucherRequest(voucherId, "printing mistake"));
+        await At(WorkstationType.Office, () => _sut.VoidAsync(new VoidGiftVoucherRequest(voucherId, "printing mistake")));
 
         _currentUser.SetUser(_operatorUser);
         var result = await _sut.IssueAsync(new IssueGiftVoucherRequest(_holder.Id));
@@ -376,7 +378,7 @@ public sealed class GiftVoucherServiceTests : IDisposable
         var issued = await _sut.IssueAsync(new IssueGiftVoucherRequest(_holder.Id));
         _uowFactory.CurrentUow.AuditActionsAtCommit.ShouldContain("Gift.Issued");
 
-        var redeemed = await _sut.RedeemAsync(issued.Value.QrText);
+        var redeemed = await At(WorkstationType.GamesDesk, () => _sut.RedeemAsync(issued.Value.QrText));
 
         redeemed.IsSuccess.ShouldBeTrue();
         _uowFactory.CurrentUow.AuditActionsAtCommit.ShouldContain("Gift.Redeemed");
@@ -410,15 +412,17 @@ public sealed class GiftVoucherServiceTests : IDisposable
     // ── R3.3: no silent fallback to user or workstation id 0 ────────────────
 
     [Fact]
-    public async Task IssueAsync_WhenWorkstationNotRegistered_ReturnsWorkstationNotFoundAndIssuesNothing()
+    public async Task IssueAsync_WhenWorkstationNotRegistered_IsForbiddenAndIssuesNothing()
     {
         _currentWorkstation.Clear();
 
         var result = await _sut.IssueAsync(new IssueGiftVoucherRequest(_holder.Id));
 
+        // ADR-034: an unregistered workstation allows nothing, so the permission check refuses first.
         result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe(Errors.Auth.WorkstationNotFound.Code);
+        result.Error.Code.ShouldBe(Errors.General.Forbidden.Code);
         _uowFactory.CurrentUow.AuditLogRows.ShouldBeEmpty();
+        _giftRepo.Vouchers.ShouldBeEmpty();
     }
 
     [Fact]
@@ -435,7 +439,7 @@ public sealed class GiftVoucherServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task RedeemAsync_WhenWorkstationNotRegistered_ReturnsWorkstationNotFoundAndKeepsVoucherOpen()
+    public async Task RedeemAsync_WhenWorkstationNotRegistered_IsForbiddenAndKeepsVoucherOpen()
     {
         var issued = await _sut.IssueAsync(new IssueGiftVoucherRequest(_holder.Id));
         _currentWorkstation.Clear();
@@ -443,7 +447,7 @@ public sealed class GiftVoucherServiceTests : IDisposable
         var result = await _sut.RedeemAsync(issued.Value.QrText);
 
         result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe(Errors.Auth.WorkstationNotFound.Code);
+        result.Error.Code.ShouldBe(Errors.General.Forbidden.Code);
         _uowFactory.CurrentUow.AuditLogRows.ShouldNotContain(w => w.Action == "Gift.Redeemed");
     }
 
@@ -499,7 +503,7 @@ public sealed class GiftVoucherServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task IssueOverrideAsync_SupervisorDirectly_ShouldSucceed()
+    public async Task IssueOverrideAsync_SupervisorAtTheOffice_ApprovesHimself()
     {
         _currentUser.SetUser(_supervisorUser);
         var uow = _uowFactory.CurrentUow;
@@ -507,8 +511,8 @@ public sealed class GiftVoucherServiceTests : IDisposable
         await _sut.IssueAsync(new IssueGiftVoucherRequest(_holder.Id));
         uow.CurrentDbTime = new DateTime(2026, 10, 10, 10, 0, 0, DateTimeKind.Utc);
 
-        var result = await _sut.IssueOverrideAsync(
-            new IssueGiftOverrideRequest(_holder.Id, "supervisor approves"));
+        var result = await At(WorkstationType.Office, () => _sut.IssueOverrideAsync(
+            new IssueGiftOverrideRequest(_holder.Id, "supervisor approves")));
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.IsOverride.ShouldBeTrue();
@@ -522,7 +526,7 @@ public sealed class GiftVoucherServiceTests : IDisposable
         var issueResult = await _sut.IssueAsync(new IssueGiftVoucherRequest(_holder.Id));
         var qrText = issueResult.Value.QrText;
 
-        var result = await _sut.RedeemAsync(qrText);
+        var result = await At(WorkstationType.GamesDesk, () => _sut.RedeemAsync(qrText));
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.Value.ShouldBe(50m);
@@ -535,8 +539,8 @@ public sealed class GiftVoucherServiceTests : IDisposable
         var issueResult = await _sut.IssueAsync(new IssueGiftVoucherRequest(_holder.Id));
         var qrText = issueResult.Value.QrText;
 
-        await _sut.RedeemAsync(qrText);
-        var result = await _sut.RedeemAsync(qrText);
+        await At(WorkstationType.GamesDesk, () => _sut.RedeemAsync(qrText));
+        var result = await At(WorkstationType.GamesDesk, () => _sut.RedeemAsync(qrText));
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe(Errors.Gift.AlreadyRedeemed.Code);
@@ -548,7 +552,7 @@ public sealed class GiftVoucherServiceTests : IDisposable
         using var entrySigner = new QrTokenSigner(ECDsa.Create(_ecKey.ExportParameters(true)), KeyId);
         var entryQr = entrySigner.Encode(QrTokenSigner.NewCardId(), new DateOnly(2026, 12, 31), QrPurpose.EntryCard);
 
-        var result = await _sut.RedeemAsync(entryQr);
+        var result = await At(WorkstationType.GamesDesk, () => _sut.RedeemAsync(entryQr));
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe(Errors.Gift.Forged.Code);
@@ -557,7 +561,7 @@ public sealed class GiftVoucherServiceTests : IDisposable
     [Fact]
     public async Task RedeemAsync_ShortEntryCardQr_ShouldReturnInvalidCode()
     {
-        var result = await _sut.RedeemAsync(ShortCardToken.Encode(Guid.NewGuid(), QrPurpose.EntryCard));
+        var result = await At(WorkstationType.GamesDesk, () => _sut.RedeemAsync(ShortCardToken.Encode(Guid.NewGuid(), QrPurpose.EntryCard)));
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe(Errors.Gift.InvalidCode.Code);
@@ -570,7 +574,7 @@ public sealed class GiftVoucherServiceTests : IDisposable
         var voucher = _giftRepo.Vouchers.Single();
         var oldQr = _signer.Encode(voucher.Token, voucher.ExpiresOn, QrPurpose.GiftVoucher);
 
-        var result = await _sut.RedeemAsync(oldQr);
+        var result = await At(WorkstationType.GamesDesk, () => _sut.RedeemAsync(oldQr));
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.ReceiptNo.ShouldBe(issued.Value.ReceiptNo);
@@ -585,7 +589,7 @@ public sealed class GiftVoucherServiceTests : IDisposable
             _currentWorkstation, _approvals, new IssueGiftOverrideRequestValidator(), new VoidGiftVoucherRequestValidator());
         var issued = await issuingDesk.IssueAsync(new IssueGiftVoucherRequest(_holder.Id));
 
-        var result = await _sut.RedeemAsync(issued.Value.QrText);
+        var result = await At(WorkstationType.GamesDesk, () => _sut.RedeemAsync(issued.Value.QrText));
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe(Errors.Gift.InvalidCode.Code);
@@ -594,7 +598,7 @@ public sealed class GiftVoucherServiceTests : IDisposable
     [Fact]
     public async Task RedeemAsync_GarbageInput_ShouldReturnInvalidCode()
     {
-        var result = await _sut.RedeemAsync("000000000000");
+        var result = await At(WorkstationType.GamesDesk, () => _sut.RedeemAsync("000000000000"));
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe(Errors.Gift.InvalidCode.Code);
@@ -603,7 +607,7 @@ public sealed class GiftVoucherServiceTests : IDisposable
     [Fact]
     public async Task RedeemAsync_NullInput_ShouldReturnInvalidCode()
     {
-        var result = await _sut.RedeemAsync(null);
+        var result = await At(WorkstationType.GamesDesk, () => _sut.RedeemAsync(null));
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe(Errors.Gift.InvalidCode.Code);
@@ -616,7 +620,7 @@ public sealed class GiftVoucherServiceTests : IDisposable
         var unknownToken = QrTokenSigner.NewCardId();
         var qrText = _signer.Encode(unknownToken, new DateOnly(2027, 10, 29), QrPurpose.GiftVoucher);
 
-        var result = await _sut.RedeemAsync(qrText);
+        var result = await At(WorkstationType.GamesDesk, () => _sut.RedeemAsync(qrText));
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe(Errors.Gift.NotFound.Code);
@@ -634,7 +638,7 @@ public sealed class GiftVoucherServiceTests : IDisposable
         // Advance DB time past the business date
         uow.CurrentDbTime = new DateTime(2026, 10, 2, 10, 0, 0, DateTimeKind.Utc);
 
-        var result = await _sut.RedeemAsync(qrText);
+        var result = await At(WorkstationType.GamesDesk, () => _sut.RedeemAsync(qrText));
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe(Errors.Gift.Expired.Code);
@@ -648,10 +652,10 @@ public sealed class GiftVoucherServiceTests : IDisposable
         var qrText = issueResult.Value.QrText;
 
         _currentUser.SetUser(_supervisorUser);
-        await _sut.VoidAsync(new VoidGiftVoucherRequest(issueResult.Value.ReceiptNo, "void reason here"));
+        await At(WorkstationType.Office, () => _sut.VoidAsync(new VoidGiftVoucherRequest(issueResult.Value.ReceiptNo, "void reason here")));
 
         _currentUser.SetUser(_operatorUser);
-        var result = await _sut.RedeemAsync(qrText);
+        var result = await At(WorkstationType.GamesDesk, () => _sut.RedeemAsync(qrText));
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe(Errors.Gift.Voided.Code);
@@ -664,14 +668,14 @@ public sealed class GiftVoucherServiceTests : IDisposable
         var qrText = issueResult.Value.QrText;
 
         // Use a context with no user set
-        var emptyUser = new CurrentUserContext();
+        var emptyUser = new CurrentUserContext(_currentWorkstation);
         var sut = new GiftVoucherService(
             _uowFactory, new RollingIntervalGiftEligibilityPolicy(),
             _signer, _verifier,
             emptyUser, _currentWorkstation, _approvals,
             new IssueGiftOverrideRequestValidator(), new VoidGiftVoucherRequestValidator());
 
-        var result = await sut.RedeemAsync(qrText);
+        var result = await At(WorkstationType.GamesDesk, () => sut.RedeemAsync(qrText));
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe(Errors.General.Forbidden.Code);
@@ -685,7 +689,7 @@ public sealed class GiftVoucherServiceTests : IDisposable
         _currentUser.SetUser(_supervisorUser);
         var issueResult = await _sut.IssueAsync(new IssueGiftVoucherRequest(_holder.Id));
 
-        var voidResult = await _sut.VoidAsync(new VoidGiftVoucherRequest(issueResult.Value.ReceiptNo, "print error"));
+        var voidResult = await At(WorkstationType.Office, () => _sut.VoidAsync(new VoidGiftVoucherRequest(issueResult.Value.ReceiptNo, "print error")));
 
         voidResult.IsSuccess.ShouldBeTrue();
         _giftRepo.Vouchers[0].Status.ShouldBe(GiftVoucherStatus.Voided);
@@ -697,10 +701,10 @@ public sealed class GiftVoucherServiceTests : IDisposable
         _currentUser.SetUser(_supervisorUser);
         var issueResult = await _sut.IssueAsync(new IssueGiftVoucherRequest(_holder.Id));
         _currentUser.SetUser(_operatorUser);
-        await _sut.RedeemAsync(issueResult.Value.QrText);
+        await At(WorkstationType.GamesDesk, () => _sut.RedeemAsync(issueResult.Value.QrText));
 
         _currentUser.SetUser(_supervisorUser);
-        var voidResult = await _sut.VoidAsync(new VoidGiftVoucherRequest(issueResult.Value.ReceiptNo, "print error"));
+        var voidResult = await At(WorkstationType.Office, () => _sut.VoidAsync(new VoidGiftVoucherRequest(issueResult.Value.ReceiptNo, "print error")));
 
         voidResult.IsFailure.ShouldBeTrue();
         voidResult.Error.Code.ShouldBe(Errors.Gift.CannotVoidRedeemed.Code);
@@ -715,7 +719,7 @@ public sealed class GiftVoucherServiceTests : IDisposable
         var issueResult = await _sut.IssueAsync(new IssueGiftVoucherRequest(_holder.Id));
 
         _currentUser.SetUser(_supervisorUser);
-        await _sut.VoidAsync(new VoidGiftVoucherRequest(issueResult.Value.ReceiptNo, "void reason here"));
+        await At(WorkstationType.Office, () => _sut.VoidAsync(new VoidGiftVoucherRequest(issueResult.Value.ReceiptNo, "void reason here")));
 
         _currentUser.SetUser(_operatorUser);
         var result = await _sut.IssueAsync(new IssueGiftVoucherRequest(_holder.Id));
@@ -729,7 +733,7 @@ public sealed class GiftVoucherServiceTests : IDisposable
         var issueResult = await _sut.IssueAsync(new IssueGiftVoucherRequest(_holder.Id));
         // Operator does not have VoidGift; Supervisor does
 
-        var voidResult = await _sut.VoidAsync(new VoidGiftVoucherRequest(issueResult.Value.ReceiptNo, "print error"));
+        var voidResult = await At(WorkstationType.Office, () => _sut.VoidAsync(new VoidGiftVoucherRequest(issueResult.Value.ReceiptNo, "print error")));
 
         voidResult.IsFailure.ShouldBeTrue();
         voidResult.Error.Code.ShouldBe(Errors.General.Forbidden.Code);
@@ -743,7 +747,7 @@ public sealed class GiftVoucherServiceTests : IDisposable
         _currentUser.SetUser(_supervisorUser);
         var issueResult = await _sut.IssueAsync(new IssueGiftVoucherRequest(_holder.Id));
 
-        var result = await _sut.VoidAsync(new VoidGiftVoucherRequest(issueResult.Value.ReceiptNo, "12345"));
+        var result = await At(WorkstationType.Office, () => _sut.VoidAsync(new VoidGiftVoucherRequest(issueResult.Value.ReceiptNo, "12345")));
 
         result.IsSuccess.ShouldBeTrue();
     }
@@ -754,7 +758,7 @@ public sealed class GiftVoucherServiceTests : IDisposable
         _currentUser.SetUser(_supervisorUser);
         var issueResult = await _sut.IssueAsync(new IssueGiftVoucherRequest(_holder.Id));
 
-        var result = await _sut.VoidAsync(new VoidGiftVoucherRequest(issueResult.Value.ReceiptNo, "1234"));
+        var result = await At(WorkstationType.Office, () => _sut.VoidAsync(new VoidGiftVoucherRequest(issueResult.Value.ReceiptNo, "1234")));
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe("General.ValidationFailed");
@@ -795,7 +799,7 @@ public sealed class GiftVoucherServiceTests : IDisposable
     {
         var issued = await _sut.IssueAsync(new IssueGiftVoucherRequest(_holder.Id));
 
-        await _sut.RedeemAsync(issued.Value.QrText);
+        await At(WorkstationType.GamesDesk, () => _sut.RedeemAsync(issued.Value.QrText));
 
         var d = AuditDetailsOf(_uowFactory.CurrentUow.AuditLogRows.Single(r => r.Action == "Gift.Redeemed"));
         ShouldHaveFields(d, "ReceiptNo", "Value", "BeneficiaryId", "CardNumber", "HolderName", "OrganizationId", "IssuedAtUtc", "IssuedByUserId", "BusinessDate", "OperatorUserId");
@@ -806,7 +810,7 @@ public sealed class GiftVoucherServiceTests : IDisposable
     {
         var issued = await _sut.IssueAsync(new IssueGiftVoucherRequest(_holder.Id));
 
-        await _sut.VoidAsync(new VoidGiftVoucherRequest(issued.Value.ReceiptNo, "printing mistake"), _approvals.Issue(_supervisorUser.Id, _workstation.Id));
+        await At(WorkstationType.Office, () => _sut.VoidAsync(new VoidGiftVoucherRequest(issued.Value.ReceiptNo, "printing mistake"), _approvals.Issue(_supervisorUser.Id, _workstation.Id)));
 
         var row = _uowFactory.CurrentUow.AuditLogRows.Single(r => r.Action == "Gift.Voided");
         var d = AuditDetailsOf(row);
@@ -875,9 +879,24 @@ public sealed class GiftVoucherServiceTests : IDisposable
         _currentUser.SetUser(_supervisorUser);
         _org.SetEntryDays(WeekDays.Thursday, giftAnyDay: false);
 
-        var result = await _sut.IssueOverrideAsync(new IssueGiftOverrideRequest(_holder.Id, "valid reason here"));
+        var result = await _sut.IssueOverrideAsync(
+            new IssueGiftOverrideRequest(_holder.Id, "valid reason here", _approvals.Issue(_supervisorUser.Id, _workstation.Id)));
 
         result.IsSuccess.ShouldBeTrue();
         _giftRepo.Vouchers.Single().IsOverride.ShouldBeTrue();
+    }
+
+    /// <summary>Runs <paramref name="action"/> with the desk switched to <paramref name="type"/> (ADR-034), then back.</summary>
+    private async Task<T> At<T>(WorkstationType type, Func<Task<T>> action)
+    {
+        _currentWorkstation.SetWorkstation(_workstation.Id, _workstation.MachineName, _workstation.DisplayName, type);
+        try
+        {
+            return await action();
+        }
+        finally
+        {
+            _currentWorkstation.SetWorkstation(_workstation);
+        }
     }
 }

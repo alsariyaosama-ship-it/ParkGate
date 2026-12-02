@@ -19,7 +19,8 @@ public sealed class FreeCompanionLimitTests
     private readonly List<EntryAttempt> _attempts = [];
     private readonly List<AgeCategory> _categories = [];
     private readonly FakeAppSettingRepository _settings = new();
-    private readonly CurrentUserContext _currentUser = new();
+    private readonly CurrentUserContext _currentUser = TestSessions.OnEntryDesk();
+    private readonly SupervisorApprovalStore _approvals = new();
     private readonly CurrentWorkstationContext _currentWorkstation = new("DESK-01");
     private readonly FakeUnitOfWorkFactory _uowFactory;
     private readonly CheckInService _sut;
@@ -76,7 +77,7 @@ public sealed class FreeCompanionLimitTests
             _uowFactory,
             new RollingWindowEligibilityPolicy(),
             _currentUser,
-            _currentWorkstation, TestSettings.Over(_settings), new SupervisorApprovalStore(),
+            _currentWorkstation, TestSettings.Over(_settings), _approvals,
             new RecordEntryRequestValidator(),
             new OverrideEntryRequestValidator(),
             new VoidEntryRequestValidator());
@@ -164,7 +165,7 @@ public sealed class FreeCompanionLimitTests
         _currentUser.SetUser(supervisorUser);
 
         var companions = new List<CompanionRequestDto> { new(_adultCategory.Id, 4) };
-        var request = new OverrideEntryRequest(_holder.Id, "طلب استثنائي برر جيد", Companions: companions);
+        var request = new OverrideEntryRequest(_holder.Id, "طلب استثنائي برر جيد", SupervisorApprovalToken: Approval(), Companions: companions);
         var result = await _sut.OverrideEntryAsync(request);
 
         result.IsFailure.ShouldBeTrue();
@@ -180,4 +181,7 @@ public sealed class FreeCompanionLimitTests
 
         _attempts.Count.ShouldBe(0);
     }
+
+    /// <summary>On a desk a supervisor action always needs a fresh approval (ADR-034).</summary>
+    private string Approval() => _approvals.Issue(_currentUser.UserId!.Value, _currentWorkstation.WorkstationId);
 }
