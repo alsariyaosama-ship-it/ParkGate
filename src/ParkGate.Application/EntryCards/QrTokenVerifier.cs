@@ -27,6 +27,9 @@ public sealed class QrTokenVerifier : IDisposable
         }
     }
 
+    /// <summary>True while the key is trusted; a short QR (ADR-032) is checked against the key its card was issued with.</summary>
+    public bool IsTrustedKey(byte keyId) => _keys.ContainsKey(keyId);
+
     public QrVerifyResult Verify(string? scannedText, QrPurpose purpose = QrPurpose.EntryCard)
     {
         Span<byte> raw = stackalloc byte[QrTokenFormat.TotalLength];

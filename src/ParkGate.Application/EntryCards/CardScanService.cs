@@ -34,34 +34,59 @@ public sealed class CardScanService : ICardScanService
 
     public async Task<CardScanResult> ScanAsync(string? scannedText, CancellationToken ct = default)
     {
-        var verified = _verifier.Verify(scannedText);
-
-        CardScanResult result = verified.Status switch
+        Guid? cardId;
+        CardScanResult result;
+        if (ShortCardToken.TryDecode(scannedText, out var shortCardId))
         {
-            QrVerifyStatus.Valid => await CheckCardAsync(verified.Token!, ct),
-            QrVerifyStatus.UnknownKey => new(CardScanStatus.UnknownKey, null),
-            QrVerifyStatus.InvalidSignature => new(CardScanStatus.InvalidSignature, null),
-            _ => new(CardScanStatus.Unreadable, null),
-        };
+            // ADR-032: the short QR has no signature or expiry; the database holds both checks.
+            cardId = shortCardId;
+            result = await CheckCardAsync(shortCardId, expiresOn: null, ct);
+        }
+        else
+        {
+            var verified = _verifier.Verify(scannedText);
+            cardId = verified.Token?.CardId;
+            result = verified.Status switch
+            {
+                QrVerifyStatus.Valid => await CheckCardAsync(verified.Token!.CardId, verified.Token.ExpiresOn, ct),
+                QrVerifyStatus.UnknownKey => new(CardScanStatus.UnknownKey, null),
+                QrVerifyStatus.InvalidSignature => new(CardScanStatus.InvalidSignature, null),
+                _ => new(CardScanStatus.Unreadable, null),
+            };
+        }
 
         string? rawPrefix = result.IsAccepted ? null : Truncate(scannedText?.Trim());
-        await _log.WriteAsync(new CardScanLogEntry(_station.Name, result.Status, verified.Token?.CardId, rawPrefix), ct);
+        await _log.WriteAsync(new CardScanLogEntry(_station.Name, result.Status, cardId, rawPrefix), ct);
 
         return result;
     }
 
-    private async Task<CardScanResult> CheckCardAsync(EntryCardToken token, CancellationToken ct)
+    /// <param name="expiresOn">The signed expiry of the long QR; null for the short QR, which uses the stored one.</param>
+    private async Task<CardScanResult> CheckCardAsync(Guid cardId, DateOnly? expiresOn, CancellationToken ct)
     {
         var today = await _parkClock.GetBusinessDateAsync(ct);
-        if (token.ExpiresOn < today)
+        if (expiresOn < today)
         {
             return new(CardScanStatus.Expired, null);
         }
 
-        var card = await _cards.FindAsync(token.CardId, ct);
+        var card = await _cards.FindAsync(cardId, ct);
         if (card is null)
         {
             return new(CardScanStatus.NotFound, null);
+        }
+
+        if (expiresOn is null)
+        {
+            if (!_verifier.IsTrustedKey(card.KeyId))
+            {
+                return new(CardScanStatus.UnknownKey, null);
+            }
+
+            if (card.ExpiresOn < today)
+            {
+                return new(CardScanStatus.Expired, null);
+            }
         }
 
         if (card.IsRevoked)

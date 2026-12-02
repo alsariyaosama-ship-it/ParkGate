@@ -225,6 +225,14 @@ Append-only. To change a decision, add a new ADR that supersedes the old one and
 
 ---
 
+### ADR-032 — Entry-card QR shortened to 40 digits
+- **Status:** Accepted (Osama, 2026-12-02; changes the entry-card part of ADR-028)
+- **Context:** A USB wedge scanner types the 203-digit signed QR one key at a time. On the desks the scan took too long, though the same scanner is fast with other systems. The signature is most of the length (64 of 84 bytes), and every desk is online and checks the database on each scan anyway.
+- **Decision:** New entry cards print format 2: the digit `2` followed by the random 128-bit card id as 39 zero-padded digits, 40 digits in all (`ShortCardToken`). The scan finds the card by id, then checks that the key it was issued with is still trusted (`EntryCards.KeyId`), the stored expiry (`EntryCards.ExpiresOn`), revocation and the organization permit. Only the issuing station can still issue, because issue needs the signing key. Old 203-digit cards are still accepted with their signature. Gift vouchers keep the signed format. No schema change.
+- **Consequences:** The QR is five times shorter and the image much less dense (version 2 instead of 7), so scans are fast. Forging a card needs a 128-bit random id that exists in the database, which cannot be guessed; a database copy alone could now print a card, which the signature used to prevent. Copying a printed card is unchanged (handled by re-entry rules and re-issue).
+
+---
+
 <!-- Template for new ADRs:
 ### ADR-0XX — Title
 - **Status:** Proposed | Accepted | Superseded by ADR-0YY
