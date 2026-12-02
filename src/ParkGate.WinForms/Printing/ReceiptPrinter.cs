@@ -19,6 +19,7 @@ public static class ReceiptPrinter
     public const int QrSize = 200;          // about 51 mm, large enough for a desk scanner
     public const int ItemGap = 8;           // 2 mm
     public const int CutterFeed = 80;       // 20 mm of blank paper so the cut does not touch the text
+    public const int BannerPadding = 8;     // 2 mm of black above and below the banner text
 
     private const string PaperName = "Receipt 80 mm";
 
@@ -33,7 +34,12 @@ public static class ReceiptPrinter
         var top = TopMargin;
         foreach (var item in slip.Items)
         {
-            var height = item is SlipText text ? measureText(text) : QrSize;
+            var height = item switch
+            {
+                SlipText { Style: SlipTextStyle.Banner } banner => measureText(banner) + (2 * BannerPadding),
+                SlipText text => measureText(text),
+                _ => QrSize,
+            };
             placed.Add(new PlacedItem(item, top, height));
             top += height + ItemGap;
         }
@@ -116,7 +122,14 @@ public static class ReceiptPrinter
         using var format = CenteredRtl();
         foreach (var placed in layout.Items)
         {
-            if (placed.Item is SlipText text)
+            if (placed.Item is SlipText { Style: SlipTextStyle.Banner } banner)
+            {
+                using var font = FontFor(banner.Style);
+                g.FillRectangle(Brushes.Black, 0, placed.Top, PrintableWidth, placed.Height);
+                var area = new RectangleF(0, placed.Top + BannerPadding, PrintableWidth, placed.Height - (2 * BannerPadding));
+                g.DrawString(banner.Text, font, Brushes.White, area, format);
+            }
+            else if (placed.Item is SlipText text)
             {
                 using var font = FontFor(text.Style);
                 var area = new RectangleF(0, placed.Top, PrintableWidth, placed.Height);
@@ -149,6 +162,7 @@ public static class ReceiptPrinter
 
     private static Font FontFor(SlipTextStyle style) => style switch
     {
+        SlipTextStyle.Title or SlipTextStyle.Banner => AppFont.CreateFont(16F, FontStyle.Bold),
         SlipTextStyle.Company => AppFont.CreateFont(10F, FontStyle.Bold),
         SlipTextStyle.Park => AppFont.CreateFont(12F, FontStyle.Bold),
         SlipTextStyle.Emphasis => AppFont.CreateFont(10F, FontStyle.Bold),

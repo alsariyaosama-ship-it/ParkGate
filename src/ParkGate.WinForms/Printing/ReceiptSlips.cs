@@ -7,6 +7,10 @@ namespace ParkGate.WinForms.Printing;
 
 public enum SlipTextStyle
 {
+    /// <summary>The entry card's opening title: large black text.</summary>
+    Title,
+    /// <summary>The gift voucher's opening title: large white text on a black band, so it is never taken for a card.</summary>
+    Banner,
     Company,
     Park,
     Emphasis,
@@ -40,16 +44,16 @@ public static class ReceiptSlips
 
     public static ReceiptSlip EntryCard(string organizationName, int cooldownMinutes) =>
         new([
+            new SlipText(Strings.Slip_EntryCardTitle, SlipTextStyle.Title),
             .. Header(organizationName),
             new SlipText(Strings.Slip_Welcome, SlipTextStyle.Emphasis),
-            new SlipText(Strings.Slip_EntryTitle, SlipTextStyle.Body),
             new SlipText(string.Format(CultureInfo.InvariantCulture, Strings.Slip_EntryRule, Period(cooldownMinutes)), SlipTextStyle.Body),
         ]);
 
     public static ReceiptSlip GiftVoucher(string organizationName, int receiptNo) =>
         new([
+            new SlipText(Strings.Slip_GiftBanner, SlipTextStyle.Banner),
             .. Header(organizationName),
-            new SlipText(Strings.Slip_Welcome, SlipTextStyle.Emphasis),
             new SlipText(Strings.Slip_GiftCongrats, SlipTextStyle.Body),
             new SlipText(Strings.Slip_GiftValidToday, SlipTextStyle.Emphasis),
             new SlipText(Strings.Slip_GiftPickup, SlipTextStyle.Body),

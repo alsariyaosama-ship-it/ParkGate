@@ -16,14 +16,34 @@ public sealed class ReceiptSlipsTests
 
         Texts(slip).ShouldBe(
         [
+            "بطاقة دخول مجاني",
             Strings.Slip_CompanyName,
             Strings.Slip_ParkName,
             "[QR]",
             "صندوق التضامن الاجتماعي",
             Strings.Slip_Welcome,
-            Strings.Slip_EntryTitle,
             string.Format(Strings.Slip_EntryRule, "كل 30 يوماً"),
         ]);
+    }
+
+    [Fact]
+    public void EntryCardAndGiftVoucher_OpenWithTitlesThatTellThemApart()
+    {
+        // The gift prints white on a black band, the card a plain large title: told apart at a glance.
+        var card = (SlipText)ReceiptSlips.EntryCard("جهة", 1440).Items[0];
+        var gift = (SlipText)ReceiptSlips.GiftVoucher("جهة", 1).Items[0];
+
+        card.ShouldBe(new SlipText("بطاقة دخول مجاني", SlipTextStyle.Title));
+        gift.ShouldBe(new SlipText("قسيمة هدية", SlipTextStyle.Banner));
+    }
+
+    [Fact]
+    public void Layout_Banner_AddsRoomAboveAndBelowTheText()
+    {
+        var layout = ReceiptPrinter.Layout(ReceiptSlips.GiftVoucher("جهة", 1), _ => 20);
+
+        layout.Items[0].Height.ShouldBe(20 + (2 * ReceiptPrinter.BannerPadding));
+        layout.Items[1].Height.ShouldBe(20);
     }
 
     [Theory]
@@ -49,13 +69,13 @@ public sealed class ReceiptSlipsTests
 
         Texts(slip).ShouldBe(
         [
+            "قسيمة هدية",
             Strings.Slip_CompanyName,
             Strings.Slip_ParkName,
             "[QR]",
             "صندوق التضامن الاجتماعي",
-            Strings.Slip_Welcome,
             Strings.Slip_GiftCongrats,
-            Strings.Slip_GiftValidToday,
+            "القسيمة صالحة لهذا اليوم فقط.",
             Strings.Slip_GiftPickup,
             string.Format(Strings.Slip_GiftNumber, 123),
         ]);
@@ -174,7 +194,7 @@ public sealed class ReceiptSlipsTests
     {
         ReceiptSlips.EntryCard("جهة", 1440).Items.Count(i => i is SlipQr).ShouldBe(1);
         ReceiptSlips.GiftVoucher("جهة", 1).Items.Count(i => i is SlipQr).ShouldBe(1);
-        ReceiptSlips.EntryCard("جهة", 1440).Items[2].ShouldBeOfType<SlipQr>();
+        ReceiptSlips.EntryCard("جهة", 1440).Items[3].ShouldBeOfType<SlipQr>();
     }
 
     [Fact]

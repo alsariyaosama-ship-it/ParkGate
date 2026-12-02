@@ -2017,8 +2017,11 @@
   <data name="Slip_Welcome" xml:space="preserve">
     <value>أهلاً وسهلاً بكم في منتزه المرح العائلي</value>
   </data>
-  <data name="Slip_EntryTitle" xml:space="preserve">
-    <value>بطاقة دخول مجاني لمنتزه المرح العائلي</value>
+  <data name="Slip_EntryCardTitle" xml:space="preserve">
+    <value>بطاقة دخول مجاني</value>
+  </data>
+  <data name="Slip_GiftBanner" xml:space="preserve">
+    <value>قسيمة هدية</value>
   </data>
   <data name="Slip_EntryRule" xml:space="preserve">
     <value>يمكن الدخول بها للمنتزه {0} مرة واحدة مجاناً.</value>
@@ -2051,7 +2054,7 @@
     <value>ألف مبروك! تحصلت على قسيمة مجانية للحصول على كروت ألعاب مجانية.</value>
   </data>
   <data name="Slip_GiftValidToday" xml:space="preserve">
-    <value>البطاقة صالحة لهذا اليوم فقط.</value>
+    <value>القسيمة صالحة لهذا اليوم فقط.</value>
   </data>
   <data name="Slip_GiftPickup" xml:space="preserve">
     <value>يمكنك استلام هديتك من شباك التذاكر الخاص بالألعاب.</value>
