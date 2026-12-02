@@ -1,3 +1,4 @@
+using NSubstitute;
 using ParkGate.Application.AgeCategories.DTOs;
 using ParkGate.Application.AgeCategories.Services;
 using ParkGate.Application.AgeCategories.Validators;
@@ -45,9 +46,12 @@ public sealed class ManagementServicesTests
         typeof(Organization).GetProperty(nameof(Organization.Id))!.SetValue(org, 1);
         _organizations.Add(org);
 
-        var ws = new Workstation("ADMIN-PC", "Admin PC", WorkstationType.EntryDesk);
+        var ws = new Workstation("ADMIN-PC", "Admin PC", WorkstationType.Office);
         typeof(Workstation).GetProperty(nameof(Workstation.Id))!.SetValue(ws, 1);
         _workstations.Add(ws);
+        var desk = new Workstation("DESK-02", "Desk 2", WorkstationType.EntryDesk);
+        typeof(Workstation).GetProperty(nameof(Workstation.Id))!.SetValue(desk, 2);
+        _workstations.Add(desk);
 
         _currentUser.SetUser(admin);
         _currentWorkstation.SetWorkstation(ws);
@@ -211,15 +215,50 @@ public sealed class ManagementServicesTests
             _currentWorkstation,
             new UpdateWorkstationRequestValidator());
 
-        var updateResult = await sut.UpdateAsync(new UpdateWorkstationRequest(1, "Gate 1 Main", WorkstationType.Gate));
+        var updateResult = await sut.UpdateAsync(new UpdateWorkstationRequest(2, "Gate 1 Main", WorkstationType.Gate));
         updateResult.IsSuccess.ShouldBeTrue();
         updateResult.Value.DisplayName.ShouldBe("Gate 1 Main");
         updateResult.Value.Type.ShouldBe(WorkstationType.Gate);
 
-        var deactResult = await sut.DeactivateAsync(1);
+        var deactResult = await sut.DeactivateAsync(2);
         deactResult.IsSuccess.ShouldBeTrue();
 
-        var reactResult = await sut.ReactivateAsync(1);
+        var reactResult = await sut.ReactivateAsync(2);
         reactResult.IsSuccess.ShouldBeTrue();
+    }
+
+    // ── T11.5: workstation types change only from the office (ADR-034) ──
+
+    [Fact]
+    public async Task WorkstationService_TypeChange_AuditsOldAndNewType()
+    {
+        var sut = new WorkstationService(_uowFactory, _currentUser, _currentWorkstation, new UpdateWorkstationRequestValidator());
+
+        var result = await sut.UpdateAsync(new UpdateWorkstationRequest(2, "Games 1", WorkstationType.GamesDesk));
+
+        result.IsSuccess.ShouldBeTrue();
+        var details = _uowFactory.CurrentUow.AuditLogRows.Single(w => w.Action == "WorkstationUpdated").DetailsJson;
+        using var json = System.Text.Json.JsonDocument.Parse(details!);
+        json.RootElement.GetProperty("OldType").GetString().ShouldBe(nameof(WorkstationType.EntryDesk));
+        json.RootElement.GetProperty("Type").GetString().ShouldBe(nameof(WorkstationType.GamesDesk));
+    }
+
+    [Theory]
+    [InlineData(WorkstationType.EntryDesk)]
+    [InlineData(WorkstationType.GamesDesk)]
+    public async Task WorkstationService_FromAWorkstationThatIsNotAnOffice_IsForbidden(WorkstationType current)
+    {
+        // The service checks the workstation itself, not only the permission (defence in depth, T11.5).
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.Has(Arg.Any<Permission>()).Returns(true);
+        currentUser.UserId.Returns(1);
+        var here = new CurrentWorkstationContext("DESK-02");
+        here.SetWorkstation(2, "DESK-02", "Desk 2", current);
+        var sut = new WorkstationService(_uowFactory, currentUser, here, new UpdateWorkstationRequestValidator());
+
+        var result = await sut.UpdateAsync(new UpdateWorkstationRequest(2, "Desk 2", WorkstationType.Office));
+
+        result.Error.ShouldBe(Errors.General.Forbidden);
+        _workstations.Single(w => w.Id == 2).Type.ShouldBe(WorkstationType.EntryDesk);
     }
 }

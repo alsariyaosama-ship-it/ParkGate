@@ -53,8 +53,10 @@ public partial class EditWorkstationDialog : RtlFormBase
     private void PopulateTypeCombo()
     {
         _cmbType.Items.Clear();
+        // ADR-034: the type decides the screen. The F2 gate is not offered until the gate exists.
         _cmbType.Items.Add(new ComboBoxItem<WorkstationType>(WorkstationType.EntryDesk, Strings.Ws_Type_Desk));
-        _cmbType.Items.Add(new ComboBoxItem<WorkstationType>(WorkstationType.Gate, Strings.Ws_Type_Gate));
+        _cmbType.Items.Add(new ComboBoxItem<WorkstationType>(WorkstationType.GamesDesk, Strings.Ws_Type_GamesDesk));
+        _cmbType.Items.Add(new ComboBoxItem<WorkstationType>(WorkstationType.Office, Strings.Ws_Type_Office));
         _cmbType.SelectedIndex = 0;
     }
 

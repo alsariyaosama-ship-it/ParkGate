@@ -998,7 +998,13 @@
     <value>نوع الشباك:</value>
   </data>
   <data name="Ws_Type_Desk" xml:space="preserve">
-    <value>شباك موظف (Desk)</value>
+    <value>شباك الدخول</value>
+  </data>
+  <data name="Ws_Type_GamesDesk" xml:space="preserve">
+    <value>شباك تذاكر الألعاب</value>
+  </data>
+  <data name="Ws_Type_Office" xml:space="preserve">
+    <value>مكتب الإدارة</value>
   </data>
   <data name="Ws_Type_Gate" xml:space="preserve">
     <value>بوابة إلكترونية (Gate)</value>

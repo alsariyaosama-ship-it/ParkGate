@@ -439,6 +439,8 @@ internal class Strings
     internal static string Label_Ws_DisplayName => GetString(nameof(Label_Ws_DisplayName));
     internal static string Label_Ws_Type => GetString(nameof(Label_Ws_Type));
     internal static string Ws_Type_Desk => GetString(nameof(Ws_Type_Desk));
+    internal static string Ws_Type_GamesDesk => GetString(nameof(Ws_Type_GamesDesk));
+    internal static string Ws_Type_Office => GetString(nameof(Ws_Type_Office));
     internal static string Ws_Type_Gate => GetString(nameof(Ws_Type_Gate));
     internal static string Msg_ConfirmDeactivateWs => GetString(nameof(Msg_ConfirmDeactivateWs));
     internal static string Msg_ConfirmReactivateWs => GetString(nameof(Msg_ConfirmReactivateWs));

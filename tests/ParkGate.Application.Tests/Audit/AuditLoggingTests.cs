@@ -309,6 +309,8 @@ public sealed class AuditLoggingTests
         _uowFactory.CurrentUow.AuditRowsAtLastSave.ShouldContain(w => w.Action == "UserReactivated");
 
         // Workstation audit
+        // ADR-034: workstation types change only from an office.
+        _currentWorkstation.SetWorkstation(1, "GATE-01", "Gate Desk 1", WorkstationType.Office);
         var wsService = new WorkstationService(
             _uowFactory,
             _currentUser,

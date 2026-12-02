@@ -403,6 +403,37 @@ public sealed class ManagementFormsTests
     }
 
     [Fact]
+    public void EditWorkstationDialog_TypeList_HasTheThreeWorkstationTypes()
+    {
+        // T11.5 (ADR-034): entry desk, games-ticket desk and office; the F2 gate is not offered.
+        using var dialog = TestUi.Create<EditWorkstationDialog>();
+
+        var types = GetField<ComboBox>(dialog, "_cmbType").Items.Cast<object>()
+            .Select(i => ((WorkstationType)i.GetType().GetProperty("Value")!.GetValue(i)!, i.ToString()))
+            .ToList();
+
+        types.ShouldBe([
+            (WorkstationType.EntryDesk, Strings.Ws_Type_Desk),
+            (WorkstationType.GamesDesk, Strings.Ws_Type_GamesDesk),
+            (WorkstationType.Office, Strings.Ws_Type_Office)]);
+    }
+
+    [Theory]
+    [InlineData(WorkstationType.GamesDesk)]
+    [InlineData(WorkstationType.Office)]
+    public async Task WorkstationsForm_Grid_NamesTheNewTypesInArabic(WorkstationType type)
+    {
+        var ws = new WorkstationDto(1, "PC-1", "PC 1", type, true, DateTime.UtcNow);
+        using var form = TestUi.Create<WorkstationsForm>(new FakeWorkstationService([ws]), new FakeNotifyService());
+
+        await form.LoadWorkstationsAsync();
+
+        var row = GetField<DataGridView>(form, "_gridWorkstations").Rows[0];
+        row.Cells.Cast<DataGridViewCell>().Select(c => c.Value as string)
+            .ShouldContain(type == WorkstationType.Office ? Strings.Ws_Type_Office : Strings.Ws_Type_GamesDesk);
+    }
+
+    [Fact]
     public async Task EditWorkstationDialog_UpdateAndSave_ShouldCallUpdateAsync()
     {
         var ws = new WorkstationDto(1, "DESK-1", "شباك 1", WorkstationType.EntryDesk, true, DateTime.UtcNow);

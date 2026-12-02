@@ -3,6 +3,7 @@ using ParkGate.Application.Common;
 using ParkGate.Application.Ports.Persistence;
 using ParkGate.Application.Security;
 using ParkGate.Application.Workstations.DTOs;
+using ParkGate.Domain.Enums;
 
 namespace ParkGate.Application.Workstations.Services;
 
@@ -46,7 +47,9 @@ public sealed class WorkstationService : IWorkstationService
 
     public async Task<Result<WorkstationDto>> UpdateAsync(UpdateWorkstationRequest request, CancellationToken cancellationToken = default)
     {
-        if (!_currentUser.Has(Permission.ManageWorkstations))
+        // ADR-034: types change only from an office. The permission already says so; the explicit check keeps the
+        // rule even if the permission table changes.
+        if (!_currentUser.Has(Permission.ManageWorkstations) || _currentWorkstation.Type != WorkstationType.Office)
         {
             return Errors.General.Forbidden;
         }
@@ -64,6 +67,7 @@ public sealed class WorkstationService : IWorkstationService
             return Errors.Workstation.NotFound;
         }
 
+        var oldType = workstation.Type;
         workstation.Update(request.DisplayName, request.Type);
         await uow.AddAuditAsync(
             action: "WorkstationUpdated",
@@ -71,7 +75,7 @@ public sealed class WorkstationService : IWorkstationService
             workstationId: _currentWorkstation.WorkstationId,
             entityName: nameof(Domain.Entities.Workstation),
             entityId: workstation.Id.ToString(),
-            detailsJson: AuditDetails.ToJson(new { workstation.DisplayName, Type = workstation.Type.ToString() }),
+            detailsJson: AuditDetails.ToJson(new { workstation.DisplayName, OldType = oldType.ToString(), Type = workstation.Type.ToString() }),
             cancellationToken: cancellationToken);
 
         await uow.SaveChangesAsync(cancellationToken);
