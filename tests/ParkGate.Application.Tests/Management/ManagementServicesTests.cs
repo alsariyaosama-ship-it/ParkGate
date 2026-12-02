@@ -334,4 +334,33 @@ public sealed class ManagementServicesTests
         rename.IsSuccess.ShouldBeTrue();
         _workstations.Single(w => w.Id == 2).Type.ShouldBe(WorkstationType.EntryDesk);
     }
+
+    // ── T11.9: a workstation never changes its own type (Osama, 2026-12-02) ──
+
+    [Theory]
+    [InlineData(WorkstationType.EntryDesk)]
+    [InlineData(WorkstationType.GamesDesk)]
+    public async Task WorkstationService_TheOfficeChangingItsOwnType_IsRefused(WorkstationType newType)
+    {
+        var sut = new WorkstationService(_uowFactory, _currentUser, _currentWorkstation, new UpdateWorkstationRequestValidator(), TestSessions.Confirmations);
+        var token = TestSessions.Confirm(_currentUser, _currentWorkstation);
+
+        var result = await sut.UpdateAsync(new UpdateWorkstationRequest(1, "Admin PC", newType), token);
+
+        result.Error.ShouldBe(Errors.Workstation.CannotChangeOwnType);
+        _workstations.Single(w => w.Id == 1).Type.ShouldBe(WorkstationType.Office);
+        // The confirmation is not spent, so the admin can still use it for another change.
+        (await sut.UpdateAsync(new UpdateWorkstationRequest(2, "Desk 2", WorkstationType.GamesDesk), token)).IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task WorkstationService_RenamingItself_IsAllowed()
+    {
+        var sut = new WorkstationService(_uowFactory, _currentUser, _currentWorkstation, new UpdateWorkstationRequestValidator(), TestSessions.Confirmations);
+
+        var result = await sut.UpdateAsync(new UpdateWorkstationRequest(1, "Main office", WorkstationType.Office));
+
+        result.IsSuccess.ShouldBeTrue();
+        _workstations.Single(w => w.Id == 1).DisplayName.ShouldBe("Main office");
+    }
 }

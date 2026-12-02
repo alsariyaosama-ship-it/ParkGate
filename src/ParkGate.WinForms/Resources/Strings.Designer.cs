@@ -231,6 +231,7 @@ internal class Strings
     internal static string Label_ConfirmOwnPassword => GetString(nameof(Label_ConfirmOwnPassword));
     internal static string Btn_Confirm => GetString(nameof(Btn_Confirm));
     internal static string Error_Auth_PasswordConfirmationRequired => GetString(nameof(Error_Auth_PasswordConfirmationRequired));
+    internal static string Error_Workstation_CannotChangeOwnType => GetString(nameof(Error_Workstation_CannotChangeOwnType));
 
     internal static string Val_UserNameRequired => GetString(nameof(Val_UserNameRequired));
     internal static string Val_UserNameTooLong => GetString(nameof(Val_UserNameTooLong));

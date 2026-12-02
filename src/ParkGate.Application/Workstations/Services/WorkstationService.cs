@@ -71,6 +71,13 @@ public sealed class WorkstationService : IWorkstationService
         }
 
         var oldType = workstation.Type;
+        if (request.Type != oldType && workstation.Id == _currentWorkstation.WorkstationId)
+        {
+            // T11.9 (Osama, 2026-12-02): the office never demotes itself, or nobody could reach management until IT
+            // runs Set-OfficeWorkstation.sql. Another office changes it, or IT does.
+            return Errors.Workstation.CannotChangeOwnType;
+        }
+
         if (request.Type != oldType && !_confirmations.TryConsume(confirmationToken, _currentUser, _currentWorkstation))
         {
             // ADR-034 rule 4: changing what a machine is for needs the user's own password again.

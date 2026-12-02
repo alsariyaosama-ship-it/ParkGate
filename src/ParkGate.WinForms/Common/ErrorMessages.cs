@@ -51,6 +51,7 @@ public static class ErrorMessages
             "Auth.WorkstationInactive" => Strings.Error_Auth_WorkstationInactive,
             "Auth.SupervisorRequired" => Strings.Error_Auth_SupervisorRequired,
             "Auth.PasswordConfirmationRequired" => Strings.Error_Auth_PasswordConfirmationRequired,
+            "Workstation.CannotChangeOwnType" => Strings.Error_Workstation_CannotChangeOwnType,
 
             // CheckIn
             "CheckIn.CooldownActive" => Strings.GetString("Error_CheckIn_CooldownActive"),

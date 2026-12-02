@@ -126,6 +126,7 @@ public static class Errors
     {
         public static readonly Error NotFound = new("Workstation.NotFound", "Workstation not found.");
         public static readonly Error MachineNameAlreadyExists = new("Workstation.MachineNameAlreadyExists", "Machine name is already registered.");
+        public static readonly Error CannotChangeOwnType = new("Workstation.CannotChangeOwnType", "A workstation cannot change its own type.");
     }
 
     public static class Settings

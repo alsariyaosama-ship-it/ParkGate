@@ -14,10 +14,10 @@
 | Current phase | F11 done on `phase/f11-workstation-roles`, PR to `release/1.2.0` waiting for Osama. Production rollout of the desktop app continues. Web work is paused (Osama, 2026-11-20) |
 | Working branch | `phase/f11-workstation-roles` (from `release/1.2.0`, PR #29 still open to `main`) |
 | Build | `dotnet build ParkGate.sln -c Debug`: 0 errors, 0 warnings (the Pkcs advisories are gone, R8.2) |
-| .NET Unit tests | 1531 passed (non-integration): 295 domain + 485 application + 111 infrastructure + 640 architecture |
+| .NET Unit tests | 1534 passed (non-integration): 295 domain + 488 application + 111 infrastructure + 640 architecture |
 | .NET Integration tests | Infrastructure project 188 passed on LocalDB (integration and non-integration together), 2026-12-02 |
 | Web tests | `php artisan test`: 101 passed. Needs PHP >= 8.4.1 now (R8.7); the herd-lite `php` 8.4.0 on PATH is too old, PHP 8.4.27 from WinGet works |
-| Total tests | 1608 .NET (incl. integration) + 101 web |
+| Total tests | 1611 .NET (incl. integration) + 101 web |
 | Latest migration | `AddEntryReceiptNo` (S44, F10: identity `EntryAttempts.ReceiptNo`, existing rows are numbered), after `AddCitiesAndOptionalPhone` (F9). **Neither applied** on any database; `AddCardPatterns` is also still pending on the dev databases |
 
 ## State of the work
@@ -143,8 +143,7 @@ Run sessions on the dev machine (`claude` in `C:\dev\ParkGate`), not from the cl
 ## Blockers / waiting on the user
 
 **F11 (S46) — needs Osama:**
-- **Demoting the office:** an office can change its own type (or the last office's type) to a desk, and then nobody reaches management until IT runs the script. Options: (a) refuse changing the current workstation's own type (recommended, simple); (b) refuse removing the last office; (c) keep as is.
-- **Reactivating a user** also asks for the admin's password (the rule listed deactivate only); it reopens access, so it was treated the same. Keep?
+- Decided 2026-12-02: a workstation never changes its own type (T11.9); reactivating a user asks for the password (kept).
 - **Old 203-digit gift QRs** (printed before 1.2.0) scanned at an entry desk still show the invalid/forged banner, not «صرف الهدايا في شباك تذاكر الألعاب فقط»; only the 40-digit gift QR is recognised. Old vouchers expire the same day, so this is short-lived.
 - The workstation type list no longer offers the F2 gate (it does nothing yet).
 - A type change takes effect at the next login on that machine.
@@ -168,7 +167,8 @@ Run sessions on the dev machine (`claude` in `C:\dev\ParkGate`), not from the cl
 
 ## Session Log (last 10 sessions)
 
-### S46 — 2026-12-02 — Phase F11 (T11.1–T11.8, plus T11.2a found on the way)
+### S46 — 2026-12-02 — Phase F11 (T11.1–T11.9, plus T11.2a found on the way)
+- Osama decided: the office cannot change its own type (T11.9, added to the PR); reactivating a user asks for the password.
 - Baseline green (1332). `WorkstationType` has no check constraint: no migration. `CurrentUserContext` now takes `ICurrentWorkstation`; 13 test fixtures moved to `TestSessions` (`OnEntryDesk`, `OnOffice`, `MoveTo`).
 - T11.2a: `EntryCardIssuer` had no permission check (only the button was hidden); it now returns a `Result` and needs `EditBeneficiary`.
 - Supervisor approval on desks needed no service change after T11.2 (`canApproveSelf` is false there); the desk and visitor void decided by role in the UI and now by `VoidEntry`. The approval dialog no longer prefills the logged-in user's name.

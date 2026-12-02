@@ -2611,4 +2611,7 @@
   <data name="Error_Auth_PasswordConfirmationRequired" xml:space="preserve">
     <value>يجب إدخال كلمة مرورك مرة أخرى قبل هذا التغيير.</value>
   </data>
+  <data name="Error_Workstation_CannotChangeOwnType" xml:space="preserve">
+    <value>لا يمكن تغيير نوع هذا الجهاز منه. غيّره من مكتب إدارة آخر، أو يغيّره فني الأنظمة على الخادم.</value>
+  </data>
 </root>
