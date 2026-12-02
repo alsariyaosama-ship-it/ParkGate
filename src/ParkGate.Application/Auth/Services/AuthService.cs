@@ -80,22 +80,45 @@ public sealed class AuthService : IAuthService
             mustChangePassword: false,
             isActive: true);
 
-        // The audit row names the new identity id, so save twice inside one transaction (R6.11).
+        // The audit row names the new identity ids, so save twice inside one transaction (R6.11).
         await uow.BeginTransactionAsync(cancellationToken);
         uow.Users.Add(admin);
+        var office = await PromoteThisMachineToOfficeAsync(uow, cancellationToken);
         await uow.SaveChangesAsync(cancellationToken);
         await uow.AddAuditAsync(
             action: "FirstRunAdminCreated",
             userId: admin.Id,
-            workstationId: _workstationSession.WorkstationId,
+            workstationId: office.Id,
             entityName: nameof(User),
             entityId: admin.Id.ToString(),
+            detailsJson: AuditDetails.ToJson(new { OfficeWorkstation = office.MachineName }),
             cancellationToken: cancellationToken);
 
         await uow.SaveChangesAsync(cancellationToken);
         await uow.CommitAsync(cancellationToken);
 
+        _workstationSession.SetWorkstation(office);
         return admin.ToDto();
+    }
+
+    /// <summary>
+    /// ADR-034 rule 3: the first office is the machine where the first admin is created. This runs only while no user
+    /// exists, so no forgotten session can claim it; a later office is set by IT on the server.
+    /// </summary>
+    private async Task<Workstation> PromoteThisMachineToOfficeAsync(IUnitOfWork uow, CancellationToken cancellationToken)
+    {
+        var machineName = _workstationSession.MachineName.Trim().ToUpperInvariant();
+        var workstation = await uow.Workstations.GetByMachineNameAsync(machineName, cancellationToken);
+        if (workstation is null)
+        {
+            workstation = new Workstation(machineName, machineName, WorkstationType.Office, isActive: true);
+            uow.Workstations.Add(workstation);
+            return workstation;
+        }
+
+        workstation.Update(workstation.DisplayName, WorkstationType.Office);
+        workstation.Activate();
+        return workstation;
     }
 
     public async Task<Result<LoginResponse>> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
