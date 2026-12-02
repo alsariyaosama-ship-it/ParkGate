@@ -42,6 +42,11 @@ if ($Database -notmatch '^[A-Za-z_][A-Za-z0-9_]{0,63}$') {
     throw "Database may contain only letters, digits and underscores."
 }
 
+$principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    throw "Run this script from PowerShell opened as Administrator (the backup needs it)."
+}
+
 if ([string]::IsNullOrWhiteSpace($MigrationBundlePath)) {
     $MigrationBundlePath = Join-Path (Split-Path -Parent $PSScriptRoot) "database\ParkGate.Migrations.exe"
 }
