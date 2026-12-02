@@ -916,6 +916,14 @@ public partial class CheckInDeskControl : UserControl
             ClearPreviousHolderData();
             _statusBanner.Reset();
 
+            // ADR-034: gifts are redeemed only at the games-ticket desk, never at an entry desk.
+            if (ParkGate.Domain.EntryCards.EntryCardQr.IsGiftVoucherQr(normalized))
+            {
+                _statusBanner.SetWarning(Strings.Banner_GiftRedeemAtGamesDeskOnly, null);
+                FocusCardNumberBox();
+                return;
+            }
+
             if (_ageCategoriesUnavailable)
             {
                 // R4.9: retry the companion categories before showing a holder; on failure the banner says so.

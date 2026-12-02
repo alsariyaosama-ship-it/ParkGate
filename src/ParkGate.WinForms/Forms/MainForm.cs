@@ -170,7 +170,32 @@ public partial class MainForm : RtlFormBase
         _menuAuditLog.Visible = canViewAudit;
         _menuReports.Visible = canViewReports || canViewAudit;
 
+        // ADR-034: a games-ticket desk shows only redemption, so only the File menu (password, log out) remains.
+        if (_currentWorkstation.Type == WorkstationType.GamesDesk)
+        {
+            _menuOperations.Visible = false;
+            _menuHelp.Visible = false;
+        }
+
         _beneficiariesControl?.ApplyPermissions();
+    }
+
+    /// <summary>The first screen after login, decided by what the workstation allows (ADR-034).</summary>
+    public enum StartScreen
+    {
+        Welcome,
+        CheckInDesk,
+        GiftRedemption
+    }
+
+    internal StartScreen ChooseStartScreen()
+    {
+        if (_currentUser.Has(Permission.CheckIn))
+        {
+            return StartScreen.CheckInDesk;
+        }
+
+        return _currentUser.Has(Permission.RedeemGift) ? StartScreen.GiftRedemption : StartScreen.Welcome;
     }
 
     private static string GetRoleArabicName(UserRole? role) => role switch
@@ -414,9 +439,14 @@ public partial class MainForm : RtlFormBase
         _idleMonitor.Reset();
         _idleTimer.Start();
 
-        if (_currentUser.Has(Permission.CheckIn))
+        switch (ChooseStartScreen())
         {
-            ShowCheckInDesk();
+            case StartScreen.CheckInDesk:
+                ShowCheckInDesk();
+                break;
+            case StartScreen.GiftRedemption:
+                ShowGiftRedeem();
+                break;
         }
     }
 

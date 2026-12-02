@@ -1711,6 +1711,9 @@
   <data name="Banner_QrScanFailed" xml:space="preserve">
     <value>تعذّر فحص رمز QR</value>
   </data>
+  <data name="Banner_GiftRedeemAtGamesDeskOnly" xml:space="preserve">
+    <value>صرف الهدايا في شباك تذاكر الألعاب فقط</value>
+  </data>
   <data name="Msg_QrGenerationFailed" xml:space="preserve">
     <value>تعذّر إنتاج الرمز.</value>
   </data>

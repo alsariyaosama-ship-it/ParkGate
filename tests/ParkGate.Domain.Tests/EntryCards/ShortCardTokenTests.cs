@@ -85,4 +85,20 @@ public sealed class ShortGiftTokenTests
 
         ShortCardToken.TryDecode(card, out _, QrPurpose.GiftVoucher).ShouldBeFalse();
     }
+
+    // ── ADR-034: an entry desk recognises a gift QR to send it to the games desk ──
+
+    [Fact]
+    public void IsGiftVoucherQr_TrueOnlyForTheShortGiftQr()
+    {
+        var id = Guid.NewGuid();
+        var gift = ShortCardToken.Encode(id, QrPurpose.GiftVoucher);
+        var arabicGift = string.Concat(gift.Select(c => (char)('٠' + (c - '0'))));
+
+        EntryCardQr.IsGiftVoucherQr(gift).ShouldBeTrue();
+        EntryCardQr.IsGiftVoucherQr(arabicGift).ShouldBeTrue();
+        EntryCardQr.IsGiftVoucherQr(ShortCardToken.Encode(id)).ShouldBeFalse();
+        EntryCardQr.IsGiftVoucherQr("3123456").ShouldBeFalse();
+        EntryCardQr.IsGiftVoucherQr(null).ShouldBeFalse();
+    }
 }

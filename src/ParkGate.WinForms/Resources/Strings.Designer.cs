@@ -797,6 +797,7 @@ internal class Strings
     internal static string Banner_AgeCategoriesUnavailable => GetString(nameof(Banner_AgeCategoriesUnavailable));
     internal static string Msg_QrIssueFailed => GetString(nameof(Msg_QrIssueFailed));
     internal static string Banner_QrScanFailed => GetString(nameof(Banner_QrScanFailed));
+    internal static string Banner_GiftRedeemAtGamesDeskOnly => GetString(nameof(Banner_GiftRedeemAtGamesDeskOnly));
     internal static string Msg_QrGenerationFailed => GetString(nameof(Msg_QrGenerationFailed));
     internal static string Msg_QrSaveFailed => GetString(nameof(Msg_QrSaveFailed));
     internal static string Ui_DateTimeDisplay_01 => GetString(nameof(Ui_DateTimeDisplay_01));
