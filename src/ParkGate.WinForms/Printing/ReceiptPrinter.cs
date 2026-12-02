@@ -83,7 +83,7 @@ public static class ReceiptPrinter
     /// <summary>
     /// With <c>OriginAtMargins = false</c> the drawing origin is the left edge of the printer's printable area.
     /// A printable area wider than the 72 mm page is not trusted: the XP-80C reports 80 mm for an 80 mm page while
-    /// its head prints 72 mm, and centering in that width pushed the slip 4 mm right (2026-12-02). A narrower area
+    /// its head prints 72 mm, so centering in that width would push the slip 4 mm right (2026-12-02). A narrower area
     /// (a 58 mm printer) is real: the column is centered in it and shrunk evenly, so the measured line heights hold.
     /// </summary>
     public static ContentPlacement PlaceContent(float printableAreaWidth)
@@ -93,10 +93,24 @@ public static class ReceiptPrinter
         return new ContentPlacement((available - (PrintableWidth * scale)) / 2f, scale);
     }
 
+    /// <summary>
+    /// Two tiny dots at the left and right edges of the page. The XP-80C driver trims blank columns from both sides
+    /// and prints what is left from a fixed position, so a slip without ink near its edges came out about 5 mm right
+    /// of center (2026-12-02). With ink at both edges nothing is trimmed and the page prints where it is.
+    /// </summary>
+    public static RectangleF[] EdgeMarks(float pageWidth) =>
+    [
+        new RectangleF(0, 0, EdgeMarkSize, EdgeMarkSize),
+        new RectangleF(pageWidth - EdgeMarkSize, 0, EdgeMarkSize, EdgeMarkSize),
+    ];
+
+    private const float EdgeMarkSize = 1f;  // 0.25 mm, about two printer dots at 203 dpi
+
     private static void Draw(Graphics g, SlipLayout layout, Image? qr, ContentPlacement placement)
     {
         g.InterpolationMode = InterpolationMode.NearestNeighbor; // crisp QR modules
         g.PixelOffsetMode = PixelOffsetMode.Half;
+        g.FillRectangles(Brushes.Black, EdgeMarks(PageWidth));
         g.TranslateTransform(placement.OffsetX, 0);
         g.ScaleTransform(placement.Scale, placement.Scale);
         using var format = CenteredRtl();

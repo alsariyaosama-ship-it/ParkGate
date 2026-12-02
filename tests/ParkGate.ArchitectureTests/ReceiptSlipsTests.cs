@@ -216,6 +216,18 @@ public sealed class ReceiptSlipsTests
     }
 
     [Fact]
+    public void EdgeMarks_SitAtBothEdgesOfThePage()
+    {
+        // The XP-80C driver trims blank side columns; ink at both edges keeps the slip centered.
+        var marks = ReceiptPrinter.EdgeMarks(ReceiptPrinter.PageWidth);
+
+        marks.Length.ShouldBe(2);
+        marks[0].Left.ShouldBe(0f);
+        marks[1].Right.ShouldBe(ReceiptPrinter.PageWidth);
+        marks.ShouldAllBe(m => m.Top == 0f && m.Width > 0f && m.Width <= 1f);
+    }
+
+    [Fact]
     public void CreateDocument_QrSlipWithoutImage_IsRejected()
     {
         Should.Throw<ArgumentException>(() => ReceiptPrinter.CreateDocument(ReceiptSlips.GiftVoucher("جهة", 1), qr: null));
