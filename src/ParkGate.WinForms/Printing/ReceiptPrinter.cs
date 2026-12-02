@@ -60,6 +60,13 @@ public static class ReceiptPrinter
         // Its own 80 mm paper is "80(72.1)", 283 wide, and the head is centered on the roll.
         document.DefaultPageSettings.PaperSize = new PaperSize(PaperName, PageWidth, layout.PageHeight);
         document.DefaultPageSettings.Margins = new Margins(0, 0, 0, 0);
+        // A PrintDialog (QR card, gift voucher) can put the printer's default paper back; every page uses ours.
+        var pageSize = document.DefaultPageSettings.PaperSize;
+        document.QueryPageSettings += (_, e) =>
+        {
+            e.PageSettings.PaperSize = pageSize;
+            e.PageSettings.Margins = new Margins(0, 0, 0, 0);
+        };
         document.PrintPage += (_, e) =>
         {
             if (e.Graphics != null)
@@ -74,14 +81,14 @@ public static class ReceiptPrinter
     public sealed record ContentPlacement(float OffsetX, float Scale);
 
     /// <summary>
-    /// With <c>OriginAtMargins = false</c> the drawing origin is the left edge of the printer's printable area, not
-    /// the paper edge. A thermal printer keeps a hard margin, so content placed from the paper edge was pushed right
-    /// and cut on the right (2026-12-02). The column is therefore centered in the printable area the driver reports,
-    /// and shrunk evenly when that area is narrower than the column, so the measured line heights still hold.
+    /// With <c>OriginAtMargins = false</c> the drawing origin is the left edge of the printer's printable area.
+    /// A printable area wider than the 72 mm page is not trusted: the XP-80C reports 80 mm for an 80 mm page while
+    /// its head prints 72 mm, and centering in that width pushed the slip 4 mm right (2026-12-02). A narrower area
+    /// (a 58 mm printer) is real: the column is centered in it and shrunk evenly, so the measured line heights hold.
     /// </summary>
     public static ContentPlacement PlaceContent(float printableAreaWidth)
     {
-        var available = printableAreaWidth > 0 ? printableAreaWidth : PageWidth; // no printable area reported
+        var available = printableAreaWidth > 0 ? Math.Min(printableAreaWidth, PageWidth) : PageWidth;
         var scale = Math.Min(1f, available / PrintableWidth);
         return new ContentPlacement((available - (PrintableWidth * scale)) / 2f, scale);
     }

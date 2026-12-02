@@ -195,7 +195,7 @@ public sealed class ReceiptSlipsTests
 
     [Theory]
     [InlineData(283f, 0f, 1f)]        // printable area exactly the 72 mm column
-    [InlineData(299f, 8f, 1f)]        // wider area: the column is centered, never pushed to one side
+    [InlineData(315f, 0f, 1f)]        // wider area is not trusted (XP-80C reports 80 mm, prints 72): no shift
     [InlineData(0f, 0f, 1f)]          // no printable area reported: the 72 mm page itself
     public void PlaceContent_AreaAtLeastTheColumn_CentersWithoutScaling(float area, float offset, float scale)
     {
