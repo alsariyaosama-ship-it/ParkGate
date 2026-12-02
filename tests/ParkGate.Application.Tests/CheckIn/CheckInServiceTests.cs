@@ -43,7 +43,7 @@ public sealed class CheckInServiceTests
         typeof(AgeCategory).GetProperty(nameof(AgeCategory.Id))!.SetValue(_adultCategory, 2);
         _categories.AddRange([_childCategory, _adultCategory]);
 
-        var workstation = new Workstation("DESK-01", "Desk 1", WorkstationType.Desk);
+        var workstation = new Workstation("DESK-01", "Desk 1", WorkstationType.EntryDesk);
         typeof(Workstation).GetProperty(nameof(Workstation.Id))!.SetValue(workstation, 1);
         _workstations.Add(workstation);
         _currentWorkstation.SetWorkstation(workstation);

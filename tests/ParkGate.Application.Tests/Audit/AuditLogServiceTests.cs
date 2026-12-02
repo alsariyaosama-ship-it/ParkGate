@@ -22,7 +22,7 @@ public sealed class AuditLogServiceTests
         typeof(User).GetProperty(nameof(User.Id))!.SetValue(_operator, 1);
         _supervisor = new User("sup1", "المشرف سالم", "hash", UserRole.Supervisor);
         typeof(User).GetProperty(nameof(User.Id))!.SetValue(_supervisor, 2);
-        var desk = new Workstation("DESK-01", "الشباك 1", WorkstationType.Desk);
+        var desk = new Workstation("DESK-01", "الشباك 1", WorkstationType.EntryDesk);
         typeof(Workstation).GetProperty(nameof(Workstation.Id))!.SetValue(desk, 1);
 
         var settings = new FakeAppSettingRepository();

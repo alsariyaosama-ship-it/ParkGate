@@ -34,7 +34,7 @@ public sealed class VoidEntryGiftTests
     {
         _org = new Organization("SOC", "صندوق التضامن", cooldownMinutes: 720, isDefault: true, isActive: true);
         typeof(Organization).GetProperty(nameof(Organization.Id))!.SetValue(_org, 1);
-        var workstation = new Workstation("DESK-01", "Desk 1", WorkstationType.Desk);
+        var workstation = new Workstation("DESK-01", "Desk 1", WorkstationType.EntryDesk);
         typeof(Workstation).GetProperty(nameof(Workstation.Id))!.SetValue(workstation, 1);
         var supervisor = new User("supervisor1", "Park Supervisor", "hash", UserRole.Supervisor);
         typeof(User).GetProperty(nameof(User.Id))!.SetValue(supervisor, 2);

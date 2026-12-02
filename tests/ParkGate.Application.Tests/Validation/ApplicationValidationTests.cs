@@ -231,7 +231,7 @@ public sealed class ApplicationValidationTests
     public void UpdateWorkstationRequestValidator_WhenDisplayNameEmpty_ShouldFail()
     {
         var validator = new UpdateWorkstationRequestValidator();
-        var request = new UpdateWorkstationRequest(1, "", WorkstationType.Desk);
+        var request = new UpdateWorkstationRequest(1, "", WorkstationType.EntryDesk);
 
         var result = validator.Validate(request);
         result.IsValid.ShouldBeFalse();

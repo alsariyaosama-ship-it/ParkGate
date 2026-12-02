@@ -39,7 +39,7 @@ public sealed class MappingRoundTripTests : IClassFixture<LocalDbTestFixture>
         user.Id.ShouldBeGreaterThan(0);
 
         // 3. Create Workstation
-        var workstation = new Workstation("GATE-PC-01", "شباك 1", WorkstationType.Desk, isActive: true);
+        var workstation = new Workstation("GATE-PC-01", "شباك 1", WorkstationType.EntryDesk, isActive: true);
         context.Workstations.Add(workstation);
         await context.SaveChangesAsync();
         workstation.Id.ShouldBeGreaterThan(0);

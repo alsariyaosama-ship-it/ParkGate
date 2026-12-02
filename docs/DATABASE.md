@@ -26,7 +26,7 @@ DenialReason      : 1 CooldownActive, 2 HolderSuspended, 3 HolderBlocked,
                     (group size over the limit is a validation error, not a denial)
 EntryChannel      : 1 Desk, 2 QrDesk (F1), 3 Gate (F2)
 UserRole          : 1 Operator, 2 Supervisor, 3 Admin
-WorkstationType   : 1 Desk, 2 Gate (F2)
+WorkstationType   : 1 EntryDesk, 2 Gate (F2), 3 GamesDesk, 4 Office (F11, ADR-034)
 GiftVoucherStatus : 1 Issued, 2 Redeemed, 3 Voided
 GiftDenialReason  : 1 OrganizationInactive, 2 GiftsNotEnabled, 3 HolderBlocked,
                     4 HolderSuspended, 5 IntervalNotElapsed, 6 NoEntryToday (BR-30),

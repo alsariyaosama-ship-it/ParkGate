@@ -53,7 +53,7 @@ public partial class EditWorkstationDialog : RtlFormBase
     private void PopulateTypeCombo()
     {
         _cmbType.Items.Clear();
-        _cmbType.Items.Add(new ComboBoxItem<WorkstationType>(WorkstationType.Desk, Strings.Ws_Type_Desk));
+        _cmbType.Items.Add(new ComboBoxItem<WorkstationType>(WorkstationType.EntryDesk, Strings.Ws_Type_Desk));
         _cmbType.Items.Add(new ComboBoxItem<WorkstationType>(WorkstationType.Gate, Strings.Ws_Type_Gate));
         _cmbType.SelectedIndex = 0;
     }
@@ -95,7 +95,7 @@ public partial class EditWorkstationDialog : RtlFormBase
             return;
         }
 
-        var selectedType = (_cmbType.SelectedItem as ComboBoxItem<WorkstationType>)?.Value ?? WorkstationType.Desk;
+        var selectedType = (_cmbType.SelectedItem as ComboBoxItem<WorkstationType>)?.Value ?? WorkstationType.EntryDesk;
 
         using (new BusyScope(this, _btnSave, _btnCancel))
         {

@@ -58,7 +58,10 @@ public sealed class EnumTests
     public void WorkstationType_HasExpectedUnderlyingTypeAndValues()
     {
         Enum.GetUnderlyingType(typeof(WorkstationType)).ShouldBe(typeof(byte));
-        ((byte)WorkstationType.Desk).ShouldBe((byte)1);
+        ((byte)WorkstationType.EntryDesk).ShouldBe((byte)1);
         ((byte)WorkstationType.Gate).ShouldBe((byte)2);
+        ((byte)WorkstationType.GamesDesk).ShouldBe((byte)3);
+        ((byte)WorkstationType.Office).ShouldBe((byte)4);
+        Enum.GetValues<WorkstationType>().Length.ShouldBe(4);
     }
 }

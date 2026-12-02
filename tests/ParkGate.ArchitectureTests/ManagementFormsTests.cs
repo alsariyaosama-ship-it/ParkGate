@@ -405,7 +405,7 @@ public sealed class ManagementFormsTests
     [Fact]
     public async Task EditWorkstationDialog_UpdateAndSave_ShouldCallUpdateAsync()
     {
-        var ws = new WorkstationDto(1, "DESK-1", "شباك 1", WorkstationType.Desk, true, DateTime.UtcNow);
+        var ws = new WorkstationDto(1, "DESK-1", "شباك 1", WorkstationType.EntryDesk, true, DateTime.UtcNow);
         var fakeService = new FakeWorkstationService([ws]);
         var fakeNotify = new FakeNotifyService();
 
@@ -426,7 +426,7 @@ public sealed class ManagementFormsTests
     [Fact]
     public async Task WorkstationsForm_LoadAndToggleActive_ShouldWork()
     {
-        var ws = new WorkstationDto(1, "DESK-1", "شباك 1", WorkstationType.Desk, true, DateTime.UtcNow);
+        var ws = new WorkstationDto(1, "DESK-1", "شباك 1", WorkstationType.EntryDesk, true, DateTime.UtcNow);
         var fakeService = new FakeWorkstationService([ws]);
         var fakeNotify = new FakeNotifyService { NextConfirmResult = true };
 

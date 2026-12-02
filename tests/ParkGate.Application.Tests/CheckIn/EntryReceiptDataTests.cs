@@ -41,7 +41,7 @@ public sealed class EntryReceiptDataTests
         _child = Category(2, "طفل", 2);
         _categories.AddRange([_infant, _adult, _child]);
 
-        var workstation = new Workstation("DESK-01", "Desk 1", Domain.Enums.WorkstationType.Desk);
+        var workstation = new Workstation("DESK-01", "Desk 1", Domain.Enums.WorkstationType.EntryDesk);
         typeof(Workstation).GetProperty(nameof(Workstation.Id))!.SetValue(workstation, 1);
         _workstations.Add(workstation);
         _currentWorkstation.SetWorkstation(workstation);

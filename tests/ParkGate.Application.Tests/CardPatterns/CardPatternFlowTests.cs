@@ -34,7 +34,7 @@ public sealed class CardPatternFlowTests
         typeof(User).GetProperty(nameof(User.Id))!.SetValue(_operator, 1);
         _admin = new User("admin", "المدير", "hash", UserRole.Admin);
         typeof(User).GetProperty(nameof(User.Id))!.SetValue(_admin, 2);
-        var desk = new Workstation("DESK-01", "الشباك 1", WorkstationType.Desk);
+        var desk = new Workstation("DESK-01", "الشباك 1", WorkstationType.EntryDesk);
         typeof(Workstation).GetProperty(nameof(Workstation.Id))!.SetValue(desk, 1);
         var currentDesk = new CurrentWorkstationContext("DESK-01");
         currentDesk.SetWorkstation(desk);

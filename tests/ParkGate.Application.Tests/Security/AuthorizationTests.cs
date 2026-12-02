@@ -112,10 +112,10 @@ public sealed class AuthorizationTests
         context.IsRegistered.ShouldBeFalse();
         context.WorkstationId.ShouldBeNull();
 
-        var workstation = new Workstation("gate-pc-01", "Gate Desk 1", WorkstationType.Desk);
+        var workstation = new Workstation("gate-pc-01", "Gate Desk 1", WorkstationType.EntryDesk);
         context.SetWorkstation(workstation);
 
         context.DisplayName.ShouldBe("Gate Desk 1");
-        context.Type.ShouldBe(WorkstationType.Desk);
+        context.Type.ShouldBe(WorkstationType.EntryDesk);
     }
 }

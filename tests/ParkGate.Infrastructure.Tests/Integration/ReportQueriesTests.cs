@@ -36,7 +36,7 @@ public sealed class ReportQueriesTests : IClassFixture<LocalDbTestFixture>
         var supervisorUser = new User("rpt_supervisor", "مشرف التقارير", "PBKDF2$SHA256$600000$c2FsdA==$aGFzaA==", UserRole.Supervisor, false, true);
         context.Users.AddRange(operatorUser, supervisorUser);
 
-        var workstation = new Workstation("RPT-PC-01", "شباك التقارير", WorkstationType.Desk, true);
+        var workstation = new Workstation("RPT-PC-01", "شباك التقارير", WorkstationType.EntryDesk, true);
         context.Workstations.Add(workstation);
 
         var category = await context.AgeCategories.FirstAsync(c => c.IsActive);

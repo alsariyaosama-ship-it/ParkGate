@@ -140,7 +140,7 @@ public sealed class SyncEndToEndTests : IClassFixture<LocalDbTestFixture>
         var organization = new Organization("E2E", "جهة الاختبار الشامل", cooldownMinutes: 120, isDefault: false, isActive: true);
         organization.ConfigureGift(true, 12.345m, 30);
         var user = new User("e2e_user", "مشغل", "PBKDF2$SHA256$600000$c2FsdA==$aGFzaA==", UserRole.Operator, false, true);
-        var workstation = new Workstation("E2E-PC", "شباك الاختبار", WorkstationType.Desk, isActive: true);
+        var workstation = new Workstation("E2E-PC", "شباك الاختبار", WorkstationType.EntryDesk, isActive: true);
         var category = new AgeCategory("مرافق", "اختبار", 10, isActive: true);
         context.AddRange(organization, user, workstation, category);
         await context.SaveChangesAsync();

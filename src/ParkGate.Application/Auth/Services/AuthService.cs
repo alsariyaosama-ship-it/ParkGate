@@ -215,7 +215,7 @@ public sealed class AuthService : IAuthService
         var workstation = await uow.Workstations.GetByMachineNameAsync(machineName, cancellationToken);
         if (workstation is null)
         {
-            workstation = new Workstation(machineName, machineName, WorkstationType.Desk, isActive: true);
+            workstation = new Workstation(machineName, machineName, WorkstationType.EntryDesk, isActive: true);
             workstation.RecordHeartbeat(nowUtc);
             uow.Workstations.Add(workstation);
         }
@@ -355,7 +355,7 @@ public sealed class AuthService : IAuthService
         var workstation = await uow.Workstations.GetByMachineNameAsync(targetMachine, cancellationToken);
         if (workstation is null)
         {
-            workstation = new Workstation(targetMachine, targetMachine, WorkstationType.Desk, isActive: true);
+            workstation = new Workstation(targetMachine, targetMachine, WorkstationType.EntryDesk, isActive: true);
             workstation.RecordHeartbeat(nowUtc);
             // The audit row names the new identity id, so save twice inside one transaction (R6.11).
             await uow.BeginTransactionAsync(cancellationToken);

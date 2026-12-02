@@ -57,7 +57,7 @@ public sealed class AuditLoggingTests
         typeof(Organization).GetProperty(nameof(Organization.Id))!.SetValue(org, 1);
         _organizations.Add(org);
 
-        var ws = new Workstation("GATE-01", "Gate Desk 1", WorkstationType.Desk, isActive: true);
+        var ws = new Workstation("GATE-01", "Gate Desk 1", WorkstationType.EntryDesk, isActive: true);
         typeof(Workstation).GetProperty(nameof(Workstation.Id))!.SetValue(ws, 1);
         _workstations.Add(ws);
 
@@ -311,12 +311,12 @@ public sealed class AuditLoggingTests
             _currentWorkstation,
             new UpdateWorkstationRequestValidator());
 
-        var wsUpd = await wsService.UpdateAsync(new UpdateWorkstationRequest(1, "Gate Desk 1 Renovated", WorkstationType.Desk));
+        var wsUpd = await wsService.UpdateAsync(new UpdateWorkstationRequest(1, "Gate Desk 1 Renovated", WorkstationType.EntryDesk));
         wsUpd.IsSuccess.ShouldBeTrue();
         _uowFactory.CurrentUow.AuditRowsAtLastSave.ShouldContain(w => w.Action == "WorkstationUpdated");
 
         // Deactivate another workstation
-        var ws2 = new Workstation("GATE-02", "Gate 2", WorkstationType.Desk, isActive: true);
+        var ws2 = new Workstation("GATE-02", "Gate 2", WorkstationType.EntryDesk, isActive: true);
         typeof(Workstation).GetProperty(nameof(Workstation.Id))!.SetValue(ws2, 2);
         _workstations.Add(ws2);
 

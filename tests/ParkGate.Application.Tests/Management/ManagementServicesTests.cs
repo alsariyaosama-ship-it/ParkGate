@@ -45,7 +45,7 @@ public sealed class ManagementServicesTests
         typeof(Organization).GetProperty(nameof(Organization.Id))!.SetValue(org, 1);
         _organizations.Add(org);
 
-        var ws = new Workstation("ADMIN-PC", "Admin PC", WorkstationType.Desk);
+        var ws = new Workstation("ADMIN-PC", "Admin PC", WorkstationType.EntryDesk);
         typeof(Workstation).GetProperty(nameof(Workstation.Id))!.SetValue(ws, 1);
         _workstations.Add(ws);
 

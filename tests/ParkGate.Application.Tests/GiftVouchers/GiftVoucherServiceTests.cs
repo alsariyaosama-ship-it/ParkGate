@@ -55,7 +55,7 @@ public sealed class GiftVoucherServiceTests : IDisposable
         _org.ConfigureGift(true, 50m, 30);
         _organizations.Add(_org);
 
-        _workstation = new Workstation("DESK-01", "Gate Desk", WorkstationType.Desk, isActive: true);
+        _workstation = new Workstation("DESK-01", "Gate Desk", WorkstationType.EntryDesk, isActive: true);
         typeof(Workstation).GetProperty(nameof(Workstation.Id))!.SetValue(_workstation, 1);
         _workstations.Add(_workstation);
 
