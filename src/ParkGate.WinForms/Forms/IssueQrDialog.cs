@@ -56,7 +56,15 @@ public partial class IssueQrDialog : RtlFormBase
         try
         {
             _lblInstruction.Text = Strings.Ui_IssueQr_02;
-            var card = await _issuer.IssueAsync(beneficiary.Id);
+            var issued = await _issuer.IssueAsync(beneficiary.Id);
+            if (issued.IsFailure)
+            {
+                _notifyService.Error(ErrorMessages.GetMessage(issued.Error), Strings.Title_Error);
+                _lblInstruction.Text = Strings.Ui_IssueQr_04;
+                return;
+            }
+
+            var card = issued.Value;
             _issuedCard = card;
             _cooldownMinutes = await GetCooldownMinutesAsync(beneficiary.OrganizationId);
 

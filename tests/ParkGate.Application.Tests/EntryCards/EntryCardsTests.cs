@@ -2,8 +2,10 @@ using System.Security.Cryptography;
 using ParkGate.Application.EntryCards;
 using ParkGate.Application.Common;
 using ParkGate.Application.Ports.EntryCards;
+using ParkGate.Application.Security;
 using ParkGate.Application.Tests.Common;
 using ParkGate.Domain.EntryCards;
+using ParkGate.Domain.Enums;
 using Shouldly;
 
 namespace ParkGate.Application.Tests.EntryCards;
@@ -207,13 +209,13 @@ public sealed class EntryCardsTests
         var station = new GateStation("GATE-1");
 
         var parkClock = new ParkClock(ScanTestUow(), new StubSettingsService());
-        var issuer = new EntryCardIssuer(signer, repo, parkClock, new EntryCardOptions { ValidityDays = 365 });
+        var issuer = new EntryCardIssuer(signer, repo, parkClock, new EntryCardOptions { ValidityDays = 365 }, OfficeSupervisor());
         var scanner = new CardScanService(verifier, repo, log, parkClock, station);
 
         var beneficiaryId = Guid.NewGuid();
 
         // 1. Issue first card
-        var first = await issuer.IssueAsync(beneficiaryId);
+        var first = (await issuer.IssueAsync(beneficiaryId)).Value;
         first.ExpiresOn.ShouldBe(new DateOnly(2027, 10, 8));
 
         // 2. Scan first card -> Accepted
@@ -222,7 +224,7 @@ public sealed class EntryCardsTests
         scan1.BeneficiaryId.ShouldBe(beneficiaryId);
 
         // 3. Issue second card (re-issue)
-        var second = await issuer.IssueAsync(beneficiaryId);
+        var second = (await issuer.IssueAsync(beneficiaryId)).Value;
 
         // 4. First card should now be Revoked
         var scanOld = await scanner.ScanAsync(first.QrText);
@@ -248,9 +250,9 @@ public sealed class EntryCardsTests
     {
         using var signer = new QrTokenSigner(ECDsa.Create(_issuingKey.ExportParameters(true)), KeyId);
         var parkClock = new ParkClock(ScanTestUow(), new StubSettingsService());
-        var issuer = new EntryCardIssuer(signer, new FakeEntryCardRepository(), parkClock, new EntryCardOptions());
+        var issuer = new EntryCardIssuer(signer, new FakeEntryCardRepository(), parkClock, new EntryCardOptions(), OfficeSupervisor());
 
-        var card = await issuer.IssueAsync(Guid.NewGuid());
+        var card = (await issuer.IssueAsync(Guid.NewGuid())).Value;
 
         card.QrText.Length.ShouldBe(ShortCardToken.DigitLength);
         ShortCardToken.TryDecode(card.QrText, out var cardId).ShouldBeTrue();
@@ -356,11 +358,40 @@ public sealed class EntryCardsTests
         uowFactory.CurrentUow.CurrentDbTime = new DateTime(2026, 11, 13, 22, 30, 0, DateTimeKind.Utc);
         var issuer = new EntryCardIssuer(
             signer, new FakeEntryCardRepository(), new ParkClock(uowFactory, new StubSettingsService()),
-            new EntryCardOptions { ValidityDays = 365 });
+            new EntryCardOptions { ValidityDays = 365 }, OfficeSupervisor());
 
-        var card = await issuer.IssueAsync(Guid.NewGuid());
+        var card = (await issuer.IssueAsync(Guid.NewGuid())).Value;
 
         card.ExpiresOn.ShouldBe(new DateOnly(2026, 11, 14).AddDays(365));
+    }
+
+    // ── T11.2a: entry cards are issued only from the office (ADR-034) ──
+
+    [Theory]
+    [InlineData(UserRole.Operator, WorkstationType.Office)]
+    [InlineData(UserRole.Supervisor, WorkstationType.EntryDesk)]
+    [InlineData(UserRole.Admin, WorkstationType.EntryDesk)]
+    [InlineData(UserRole.Admin, WorkstationType.GamesDesk)]
+    public async Task IssueAsync_WithoutEditBeneficiaryAtTheOffice_IsForbiddenAndStoresNothing(UserRole role, WorkstationType type)
+    {
+        using var signer = new QrTokenSigner(ECDsa.Create(_issuingKey.ExportParameters(true)), KeyId);
+        var repo = new FakeEntryCardRepository();
+        var user = TestSessions.User(type);
+        user.SetUser(1, "user", "User", role);
+        var issuer = new EntryCardIssuer(
+            signer, repo, new ParkClock(ScanTestUow(), new StubSettingsService()), new EntryCardOptions(), user);
+
+        var result = await issuer.IssueAsync(Guid.NewGuid());
+
+        result.Error.ShouldBe(Errors.General.Forbidden);
+        repo.IssuedCount.ShouldBe(0);
+    }
+
+    private static CurrentUserContext OfficeSupervisor()
+    {
+        var user = TestSessions.OnOffice();
+        user.SetUser(2, "sup", "Supervisor", UserRole.Supervisor);
+        return user;
     }
 
     /// <summary>Database clock of the workflow test: 21:00 on 8 October 2026 in Tripoli.</summary>
@@ -375,6 +406,8 @@ public sealed class EntryCardsTests
     {
         private readonly Dictionary<Guid, (Guid BeneficiaryId, bool IsRevoked, byte KeyId, DateOnly ExpiresOn)> _cards = new();
         public bool PermitActive { get; set; } = true;
+
+        public int IssuedCount => _cards.Count;
 
         public Task<EntryCardRecord?> FindAsync(Guid cardId, CancellationToken ct = default)
         {
