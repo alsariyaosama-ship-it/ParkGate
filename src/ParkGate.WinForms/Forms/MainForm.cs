@@ -574,6 +574,12 @@ public partial class MainForm : RtlFormBase
     /// and shows the login. It waits while a dialog is open, so a half-finished task (a supervisor approval, a
     /// registration dialog) is never thrown away under the user.
     /// </summary>
+    /// <summary>ADR-034 rule 4: the office locks after 5 idle minutes whatever the setting; desks follow the setting.</summary>
+    internal const int OfficeIdleLockMinutes = 5;
+
+    internal static int IdleLockMinutes(WorkstationType? workstationType, int settingMinutes) =>
+        workstationType == WorkstationType.Office ? OfficeIdleLockMinutes : settingMinutes;
+
     private async Task LockIfIdleAsync()
     {
         if (_isLoggingOut || !Visible)
@@ -584,7 +590,7 @@ public partial class MainForm : RtlFormBase
         int minutes;
         try
         {
-            minutes = (await _settingsService.GetSettingsAsync()).AutoLockMinutes;
+            minutes = IdleLockMinutes(_currentWorkstation.Type, (await _settingsService.GetSettingsAsync()).AutoLockMinutes);
         }
         catch (Exception ex)
         {

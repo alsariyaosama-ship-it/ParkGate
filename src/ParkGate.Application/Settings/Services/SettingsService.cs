@@ -11,6 +11,7 @@ namespace ParkGate.Application.Settings.Services;
 
 public sealed class SettingsService : ISettingsService
 {
+    private readonly PasswordConfirmationStore _confirmations;
     private readonly IAppSettingsStore _settingsStore;
     private readonly IUnitOfWorkFactory _uowFactory;
     private readonly ICurrentUser _currentUser;
@@ -33,8 +34,10 @@ public sealed class SettingsService : ISettingsService
         ICurrentUser currentUser,
         ICurrentWorkstation currentWorkstation,
         IValidator<UpdateSettingsRequest> validator,
+        PasswordConfirmationStore confirmations,
         TimeProvider? timeProvider = null)
     {
+        _confirmations = confirmations;
         _timeProvider = timeProvider ?? TimeProvider.System;
         _settingsStore = settingsStore;
         _uowFactory = uowFactory;
@@ -94,7 +97,7 @@ public sealed class SettingsService : ISettingsService
 
     private sealed record CachedSettings(AppSettingsModel Settings, DateTimeOffset LoadedAt);
 
-    public async Task<Result> UpdateSettingsAsync(UpdateSettingsRequest request, CancellationToken cancellationToken = default)
+    public async Task<Result> UpdateSettingsAsync(UpdateSettingsRequest request, string? confirmationToken = null, CancellationToken cancellationToken = default)
     {
         if (!_currentUser.Has(Permission.ManageSettings))
         {
@@ -105,6 +108,12 @@ public sealed class SettingsService : ISettingsService
         if (!validation.IsValid)
         {
             return validation.ToError();
+        }
+
+        // ADR-034 rule 4: the user typed their own password again just now.
+        if (!_confirmations.TryConsume(confirmationToken, _currentUser, _currentWorkstation))
+        {
+            return Errors.Auth.PasswordConfirmationRequired;
         }
 
         var userId = _currentUser.UserId;

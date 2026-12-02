@@ -730,7 +730,7 @@ public sealed class StubSettingsService : ISettingsService
 
     public Task<AppSettingsModel> GetSettingsAsync(CancellationToken cancellationToken = default) => Task.FromResult(Current);
 
-    public Task<Result> UpdateSettingsAsync(UpdateSettingsRequest request, CancellationToken cancellationToken = default) =>
+    public Task<Result> UpdateSettingsAsync(UpdateSettingsRequest request, string? confirmationToken = null, CancellationToken cancellationToken = default) =>
         Task.FromResult(Result.Success());
 
     public void InvalidateCache() { }
@@ -752,12 +752,19 @@ public static class TestSettings
             new FakeUnitOfWorkFactory(appSettings: store),
             new CurrentUserContext(new CurrentWorkstationContext("TEST")),
             new CurrentWorkstationContext("TEST"),
-            new UpdateSettingsRequestValidator());
+            new UpdateSettingsRequestValidator(), TestSessions.Confirmations);
 }
 
 /// <summary>User sessions on a workstation of a given type (ADR-034: the type filters the role's permissions).</summary>
 public static class TestSessions
 {
+    /// <summary>One store for every test: tokens are random, so tests never see each other's (T11.7).</summary>
+    public static readonly PasswordConfirmationStore Confirmations = new();
+
+    /// <summary>A fresh password confirmation for the signed-in user on that workstation (ADR-034 rule 4).</summary>
+    public static string Confirm(ICurrentUser user, ICurrentWorkstation workstation) =>
+        Confirmations.Issue(user.UserId!.Value, workstation.WorkstationId);
+
     public static CurrentWorkstationContext Workstation(WorkstationType type, string machineName = "TEST")
     {
         var workstation = new CurrentWorkstationContext(machineName);

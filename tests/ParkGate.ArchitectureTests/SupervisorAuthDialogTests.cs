@@ -166,6 +166,9 @@ public sealed class SupervisorAuthDialogTests
 
     private sealed class TestAuthService : IAuthService
     {
+        public Task<Result<string>> ConfirmCurrentUserAsync(string password, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Result<string>.Failure(new Error("Fake.NotImplemented")));
+
         public int ValidateCredentialsCallCount { get; private set; }
         public Result<SupervisorApprovalDto> ApproveResult { get; set; } =
             Result<SupervisorApprovalDto>.Success(new SupervisorApprovalDto("token-1", 1, "Admin"));

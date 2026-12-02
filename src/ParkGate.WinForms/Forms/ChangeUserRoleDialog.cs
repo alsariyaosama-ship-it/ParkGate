@@ -18,6 +18,7 @@ public partial class ChangeUserRoleDialog : RtlFormBase
     private readonly IUserService _userService;
     private readonly INotifyService _notifyService;
     private readonly ILogger<ChangeUserRoleDialog> _logger;
+    private readonly IPasswordConfirmer _passwordConfirmer;
 
     private UserDto? _targetUser;
 
@@ -26,13 +27,15 @@ public partial class ChangeUserRoleDialog : RtlFormBase
     public ChangeUserRoleDialog(
         IUserService userService,
         INotifyService notifyService,
-        ILogger<ChangeUserRoleDialog> logger)
+        ILogger<ChangeUserRoleDialog> logger,
+        IPasswordConfirmer passwordConfirmer)
     {
         InitializeComponent();
 
         _userService = userService ?? throw new ArgumentNullException(nameof(userService));
         _notifyService = notifyService ?? throw new ArgumentNullException(nameof(notifyService));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _passwordConfirmer = passwordConfirmer ?? throw new ArgumentNullException(nameof(passwordConfirmer));
 
         InitializeFormText();
         PopulateRolesCombo();
@@ -86,11 +89,18 @@ public partial class ChangeUserRoleDialog : RtlFormBase
 
         var newRole = (_cmbRole.SelectedItem as ComboBoxItem<UserRole>)?.Value ?? UserRole.Operator;
 
+        // ADR-034 rule 4: a sensitive office change needs the user's own password again.
+        var confirmation = _passwordConfirmer.Confirm(this);
+        if (confirmation is null)
+        {
+            return;
+        }
+
         using (new BusyScope(this, _btnSave, _btnCancel))
         {
             try
             {
-                var result = await _userService.UpdateRoleAsync(_targetUser.Id, newRole);
+                var result = await _userService.UpdateRoleAsync(_targetUser.Id, newRole, confirmation);
                 if (result.IsSuccess)
                 {
                     UpdatedUser = result.Value;

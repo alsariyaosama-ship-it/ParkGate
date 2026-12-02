@@ -9,6 +9,7 @@ namespace ParkGate.Application.Workstations.Services;
 
 public sealed class WorkstationService : IWorkstationService
 {
+    private readonly PasswordConfirmationStore _confirmations;
     private readonly IUnitOfWorkFactory _uowFactory;
     private readonly ICurrentUser _currentUser;
     private readonly ICurrentWorkstation _currentWorkstation;
@@ -18,8 +19,10 @@ public sealed class WorkstationService : IWorkstationService
         IUnitOfWorkFactory uowFactory,
         ICurrentUser currentUser,
         ICurrentWorkstation currentWorkstation,
-        IValidator<UpdateWorkstationRequest> updateValidator)
+        IValidator<UpdateWorkstationRequest> updateValidator,
+        PasswordConfirmationStore confirmations)
     {
+        _confirmations = confirmations;
         _uowFactory = uowFactory;
         _currentUser = currentUser;
         _currentWorkstation = currentWorkstation;
@@ -45,7 +48,7 @@ public sealed class WorkstationService : IWorkstationService
         return workstation.ToDto();
     }
 
-    public async Task<Result<WorkstationDto>> UpdateAsync(UpdateWorkstationRequest request, CancellationToken cancellationToken = default)
+    public async Task<Result<WorkstationDto>> UpdateAsync(UpdateWorkstationRequest request, string? confirmationToken = null, CancellationToken cancellationToken = default)
     {
         // ADR-034: types change only from an office. The permission already says so; the explicit check keeps the
         // rule even if the permission table changes.
@@ -68,6 +71,12 @@ public sealed class WorkstationService : IWorkstationService
         }
 
         var oldType = workstation.Type;
+        if (request.Type != oldType && !_confirmations.TryConsume(confirmationToken, _currentUser, _currentWorkstation))
+        {
+            // ADR-034 rule 4: changing what a machine is for needs the user's own password again.
+            return Errors.Auth.PasswordConfirmationRequired;
+        }
+
         workstation.Update(request.DisplayName, request.Type);
         await uow.AddAuditAsync(
             action: "WorkstationUpdated",

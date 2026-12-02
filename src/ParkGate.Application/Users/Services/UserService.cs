@@ -16,14 +16,17 @@ public sealed class UserService : IUserService
     private readonly ICurrentUser _currentUser;
     private readonly ICurrentWorkstation _currentWorkstation;
     private readonly IValidator<CreateUserRequest> _createValidator;
+    private readonly PasswordConfirmationStore _confirmations;
 
     public UserService(
         IUnitOfWorkFactory uowFactory,
         IPasswordHasher passwordHasher,
         ICurrentUser currentUser,
         ICurrentWorkstation currentWorkstation,
-        IValidator<CreateUserRequest> createValidator)
+        IValidator<CreateUserRequest> createValidator,
+        PasswordConfirmationStore confirmations)
     {
+        _confirmations = confirmations;
         _uowFactory = uowFactory;
         _passwordHasher = passwordHasher;
         _currentUser = currentUser;
@@ -50,7 +53,7 @@ public sealed class UserService : IUserService
         return user.ToDto();
     }
 
-    public async Task<Result<UserDto>> CreateAsync(CreateUserRequest request, CancellationToken cancellationToken = default)
+    public async Task<Result<UserDto>> CreateAsync(CreateUserRequest request, string? confirmationToken = null, CancellationToken cancellationToken = default)
     {
         if (!_currentUser.Has(Permission.ManageUsers))
         {
@@ -61,6 +64,12 @@ public sealed class UserService : IUserService
         if (!validation.IsValid)
         {
             return validation.ToError();
+        }
+
+        // ADR-034 rule 4: the user typed their own password again just now.
+        if (!_confirmations.TryConsume(confirmationToken, _currentUser, _currentWorkstation))
+        {
+            return Errors.Auth.PasswordConfirmationRequired;
         }
 
         await using var uow = _uowFactory.Create();
@@ -101,11 +110,17 @@ public sealed class UserService : IUserService
         return user.ToDto();
     }
 
-    public async Task<Result<UserDto>> UpdateRoleAsync(int id, UserRole newRole, CancellationToken cancellationToken = default)
+    public async Task<Result<UserDto>> UpdateRoleAsync(int id, UserRole newRole, string? confirmationToken = null, CancellationToken cancellationToken = default)
     {
         if (!_currentUser.Has(Permission.ManageUsers))
         {
             return Errors.General.Forbidden;
+        }
+
+        // ADR-034 rule 4: the user typed their own password again just now.
+        if (!_confirmations.TryConsume(confirmationToken, _currentUser, _currentWorkstation))
+        {
+            return Errors.Auth.PasswordConfirmationRequired;
         }
 
         if (_currentUser.UserId.HasValue && _currentUser.UserId.Value == id)
@@ -135,11 +150,17 @@ public sealed class UserService : IUserService
         return user.ToDto();
     }
 
-    public async Task<Result> ResetPasswordAsync(int id, string temporaryPassword, CancellationToken cancellationToken = default)
+    public async Task<Result> ResetPasswordAsync(int id, string temporaryPassword, string? confirmationToken = null, CancellationToken cancellationToken = default)
     {
         if (!_currentUser.Has(Permission.ManageUsers))
         {
             return Errors.General.Forbidden;
+        }
+
+        // ADR-034 rule 4: the user typed their own password again just now.
+        if (!_confirmations.TryConsume(confirmationToken, _currentUser, _currentWorkstation))
+        {
+            return Errors.Auth.PasswordConfirmationRequired;
         }
 
         if (string.IsNullOrWhiteSpace(temporaryPassword) || temporaryPassword.Length < 8)
@@ -171,11 +192,17 @@ public sealed class UserService : IUserService
         return Result.Success();
     }
 
-    public async Task<Result> DeactivateAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<Result> DeactivateAsync(int id, string? confirmationToken = null, CancellationToken cancellationToken = default)
     {
         if (!_currentUser.Has(Permission.ManageUsers))
         {
             return Errors.General.Forbidden;
+        }
+
+        // ADR-034 rule 4: the user typed their own password again just now.
+        if (!_confirmations.TryConsume(confirmationToken, _currentUser, _currentWorkstation))
+        {
+            return Errors.Auth.PasswordConfirmationRequired;
         }
 
         if (_currentUser.UserId.HasValue && _currentUser.UserId.Value == id)
@@ -204,11 +231,17 @@ public sealed class UserService : IUserService
         return Result.Success();
     }
 
-    public async Task<Result> ReactivateAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<Result> ReactivateAsync(int id, string? confirmationToken = null, CancellationToken cancellationToken = default)
     {
         if (!_currentUser.Has(Permission.ManageUsers))
         {
             return Errors.General.Forbidden;
+        }
+
+        // ADR-034 rule 4: the user typed their own password again just now.
+        if (!_confirmations.TryConsume(confirmationToken, _currentUser, _currentWorkstation))
+        {
+            return Errors.Auth.PasswordConfirmationRequired;
         }
 
         await using var uow = _uowFactory.Create();

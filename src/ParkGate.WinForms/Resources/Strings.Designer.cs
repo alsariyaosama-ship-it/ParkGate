@@ -227,6 +227,10 @@ internal class Strings
     internal static string Error_Auth_WorkstationNotFound => GetString(nameof(Error_Auth_WorkstationNotFound));
     internal static string Error_Auth_WorkstationInactive => GetString(nameof(Error_Auth_WorkstationInactive));
     internal static string Error_Auth_SupervisorRequired => GetString(nameof(Error_Auth_SupervisorRequired));
+    internal static string Title_ConfirmPassword => GetString(nameof(Title_ConfirmPassword));
+    internal static string Label_ConfirmOwnPassword => GetString(nameof(Label_ConfirmOwnPassword));
+    internal static string Btn_Confirm => GetString(nameof(Btn_Confirm));
+    internal static string Error_Auth_PasswordConfirmationRequired => GetString(nameof(Error_Auth_PasswordConfirmationRequired));
 
     internal static string Val_UserNameRequired => GetString(nameof(Val_UserNameRequired));
     internal static string Val_UserNameTooLong => GetString(nameof(Val_UserNameTooLong));

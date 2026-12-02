@@ -25,6 +25,7 @@ public partial class UsersForm : RtlFormBase
     private readonly IFormFactory _formFactory;
     private readonly INotifyService _notifyService;
     private readonly ILogger<UsersForm> _logger;
+    private readonly IPasswordConfirmer _passwordConfirmer;
 
     private readonly List<UserDto> _users = [];
     private UserDto? _selectedUser;
@@ -36,7 +37,8 @@ public partial class UsersForm : RtlFormBase
         ISettingsService settingsService,
         IFormFactory formFactory,
         INotifyService notifyService,
-        ILogger<UsersForm> logger)
+        ILogger<UsersForm> logger,
+        IPasswordConfirmer passwordConfirmer)
     {
         InitializeComponent();
 
@@ -46,6 +48,7 @@ public partial class UsersForm : RtlFormBase
         _formFactory = formFactory ?? throw new ArgumentNullException(nameof(formFactory));
         _notifyService = notifyService ?? throw new ArgumentNullException(nameof(notifyService));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _passwordConfirmer = passwordConfirmer ?? throw new ArgumentNullException(nameof(passwordConfirmer));
 
         InitializeFormText();
         Theme.ApplyGridStyle(_gridUsers);
@@ -289,11 +292,18 @@ public partial class UsersForm : RtlFormBase
             return;
         }
 
+        // ADR-034 rule 4: a sensitive office change needs the user's own password again.
+        var confirmation = _passwordConfirmer.Confirm(this);
+        if (confirmation is null)
+        {
+            return;
+        }
+
         try
         {
             var result = user.IsActive
-                ? await _userService.DeactivateAsync(user.Id)
-                : await _userService.ReactivateAsync(user.Id);
+                ? await _userService.DeactivateAsync(user.Id, confirmation)
+                : await _userService.ReactivateAsync(user.Id, confirmation);
 
             if (result.IsSuccess)
             {

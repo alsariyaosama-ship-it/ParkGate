@@ -85,6 +85,20 @@ public sealed class WorkstationScreenTests
         await beneficiaries.DidNotReceiveWithAnyArgs().LookupByCardNumberAsync(default!, default, default);
     }
 
+    // ── T11.7: the office locks after 5 idle minutes, whatever Security.AutoLockMinutes says ──
+
+    [Theory]
+    [InlineData(WorkstationType.Office, 0, 5)]
+    [InlineData(WorkstationType.Office, 30, 5)]
+    [InlineData(WorkstationType.Office, 2, 5)]
+    [InlineData(WorkstationType.EntryDesk, 30, 30)]
+    [InlineData(WorkstationType.EntryDesk, 0, 0)]
+    [InlineData(WorkstationType.GamesDesk, 15, 15)]
+    public void IdleLockMinutes_OfficeIsFixedAtFive_DesksFollowTheSetting(WorkstationType type, int setting, int expected)
+    {
+        MainForm.IdleLockMinutes(type, setting).ShouldBe(expected);
+    }
+
     private static (CurrentUserContext User, CurrentWorkstationContext Workstation) Session(UserRole role, WorkstationType type)
     {
         var workstation = new CurrentWorkstationContext("PC-01");

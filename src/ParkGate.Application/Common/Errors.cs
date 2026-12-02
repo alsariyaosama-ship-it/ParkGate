@@ -27,6 +27,7 @@ public static class Errors
         public static readonly Error WorkstationNotFound = new("Auth.WorkstationNotFound", "Workstation is not registered.");
         public static readonly Error WorkstationInactive = new("Auth.WorkstationInactive", "Workstation is inactive.");
         public static readonly Error SupervisorRequired = new("Auth.SupervisorRequired", "Supervisor or Admin authorization is required.");
+        public static readonly Error PasswordConfirmationRequired = new("Auth.PasswordConfirmationRequired", "The user must type their password again for this change.");
     }
 
     public static class Beneficiary

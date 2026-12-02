@@ -88,7 +88,7 @@ public sealed class AuditLoggingTests
             _currentWorkstation,
             new FirstRunAdminRequestValidator(),
             new LoginRequestValidator(),
-            new ChangePasswordRequestValidator(), new SupervisorApprovalStore());
+            new ChangePasswordRequestValidator(), new SupervisorApprovalStore(), new PasswordConfirmationStore());
 
         // Login success audit
         var loginResult = await authService.LoginAsync(new LoginRequest("admin", "AdminPass123"));
@@ -213,7 +213,7 @@ public sealed class AuditLoggingTests
             _uowFactory,
             _currentUser,
             _currentWorkstation,
-            new UpdateSettingsRequestValidator());
+            new UpdateSettingsRequestValidator(), TestSessions.Confirmations);
 
         var settings = await settingsService.GetSettingsAsync();
         var setRes = await settingsService.UpdateSettingsAsync(new UpdateSettingsRequest(
@@ -226,7 +226,7 @@ public sealed class AuditLoggingTests
             settings.LockoutMinutes,
             settings.AutoLockMinutes,
             "حديقة طرابلس",
-            settings.TimeZoneId));
+            settings.TimeZoneId), TestSessions.Confirm(_currentUser, _currentWorkstation));
 
         setRes.IsSuccess.ShouldBeTrue();
         _uowFactory.CurrentUow.AuditRowsAtLastSave.ShouldContain(w => w.Action == "SettingsUpdated");
@@ -286,25 +286,25 @@ public sealed class AuditLoggingTests
             _passwordHasher,
             _currentUser,
             _currentWorkstation,
-            new CreateUserRequestValidator());
+            new CreateUserRequestValidator(), TestSessions.Confirmations);
 
-        var u = await userService.CreateAsync(new CreateUserRequest("supervisor1", "Supervisor One", "SuperPass99", UserRole.Supervisor));
+        var u = await userService.CreateAsync(new CreateUserRequest("supervisor1", "Supervisor One", "SuperPass99", UserRole.Supervisor), TestSessions.Confirm(_currentUser, _currentWorkstation));
         u.IsSuccess.ShouldBeTrue();
         _uowFactory.CurrentUow.AuditRowsAtLastSave.ShouldContain(w => w.Action == "UserCreated");
 
-        var uRole = await userService.UpdateRoleAsync(u.Value.Id, UserRole.Operator);
+        var uRole = await userService.UpdateRoleAsync(u.Value.Id, UserRole.Operator, TestSessions.Confirm(_currentUser, _currentWorkstation));
         uRole.IsSuccess.ShouldBeTrue();
         _uowFactory.CurrentUow.AuditRowsAtLastSave.ShouldContain(w => w.Action == "UserRoleChanged");
 
-        var uReset = await userService.ResetPasswordAsync(u.Value.Id, "NewTempPass8");
+        var uReset = await userService.ResetPasswordAsync(u.Value.Id, "NewTempPass8", TestSessions.Confirm(_currentUser, _currentWorkstation));
         uReset.IsSuccess.ShouldBeTrue();
         _uowFactory.CurrentUow.AuditRowsAtLastSave.ShouldContain(w => w.Action == "UserPasswordReset");
 
-        var uDeact = await userService.DeactivateAsync(u.Value.Id);
+        var uDeact = await userService.DeactivateAsync(u.Value.Id, TestSessions.Confirm(_currentUser, _currentWorkstation));
         uDeact.IsSuccess.ShouldBeTrue();
         _uowFactory.CurrentUow.AuditRowsAtLastSave.ShouldContain(w => w.Action == "UserDeactivated");
 
-        var uReact = await userService.ReactivateAsync(u.Value.Id);
+        var uReact = await userService.ReactivateAsync(u.Value.Id, TestSessions.Confirm(_currentUser, _currentWorkstation));
         uReact.IsSuccess.ShouldBeTrue();
         _uowFactory.CurrentUow.AuditRowsAtLastSave.ShouldContain(w => w.Action == "UserReactivated");
 
@@ -315,7 +315,7 @@ public sealed class AuditLoggingTests
             _uowFactory,
             _currentUser,
             _currentWorkstation,
-            new UpdateWorkstationRequestValidator());
+            new UpdateWorkstationRequestValidator(), TestSessions.Confirmations);
 
         var wsUpd = await wsService.UpdateAsync(new UpdateWorkstationRequest(1, "Gate Desk 1 Renovated", WorkstationType.EntryDesk));
         wsUpd.IsSuccess.ShouldBeTrue();

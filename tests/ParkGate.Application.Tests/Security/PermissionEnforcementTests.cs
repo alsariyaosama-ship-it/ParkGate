@@ -79,7 +79,7 @@ public sealed class PermissionEnforcementTests
             _passwordHasher,
             _operatorUser,
             _currentWorkstation,
-            new CreateUserRequestValidator());
+            new CreateUserRequestValidator(), TestSessions.Confirmations);
 
         var createRes = await sut.CreateAsync(new CreateUserRequest("newuser", "Name", "Pass12345", UserRole.Operator));
         createRes.IsFailure.ShouldBeTrue();
@@ -164,7 +164,7 @@ public sealed class PermissionEnforcementTests
             _uowFactory,
             _operatorUser,
             _currentWorkstation,
-            new UpdateWorkstationRequestValidator());
+            new UpdateWorkstationRequestValidator(), TestSessions.Confirmations);
 
         var updRes = await sut.UpdateAsync(new UpdateWorkstationRequest(1, "اسم جديد", WorkstationType.EntryDesk));
         updRes.IsFailure.ShouldBeTrue();
@@ -187,7 +187,7 @@ public sealed class PermissionEnforcementTests
             _uowFactory,
             _operatorUser,
             _currentWorkstation,
-            new UpdateSettingsRequestValidator());
+            new UpdateSettingsRequestValidator(), TestSessions.Confirmations);
 
         var settings = await sut.GetSettingsAsync();
         var updRes = await sut.UpdateSettingsAsync(new UpdateSettingsRequest(

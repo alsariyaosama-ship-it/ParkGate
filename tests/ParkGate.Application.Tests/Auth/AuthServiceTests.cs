@@ -33,7 +33,7 @@ public sealed class AuthServiceTests
             _workstationSession,
             new FirstRunAdminRequestValidator(),
             new LoginRequestValidator(),
-            new ChangePasswordRequestValidator(), new SupervisorApprovalStore());
+            new ChangePasswordRequestValidator(), new SupervisorApprovalStore(), new PasswordConfirmationStore());
     }
 
     [Fact]

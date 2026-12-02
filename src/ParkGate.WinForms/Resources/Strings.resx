@@ -2599,4 +2599,16 @@
   <data name="Audit_Field_ClosedAlerts" xml:space="preserve">
     <value>التنبيهات المغلقة</value>
   </data>
+  <data name="Title_ConfirmPassword" xml:space="preserve">
+    <value>تأكيد كلمة المرور</value>
+  </data>
+  <data name="Label_ConfirmOwnPassword" xml:space="preserve">
+    <value>أدخل كلمة مرورك للمتابعة.</value>
+  </data>
+  <data name="Btn_Confirm" xml:space="preserve">
+    <value>تأكيد</value>
+  </data>
+  <data name="Error_Auth_PasswordConfirmationRequired" xml:space="preserve">
+    <value>يجب إدخال كلمة مرورك مرة أخرى قبل هذا التغيير.</value>
+  </data>
 </root>

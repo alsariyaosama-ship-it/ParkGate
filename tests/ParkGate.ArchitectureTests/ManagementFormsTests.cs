@@ -778,7 +778,7 @@ public sealed class ManagementFormsTests
         public Task<Result<WorkstationDto>> GetByIdAsync(int id, CancellationToken cancellationToken = default)
             => throw new NotImplementedException();
 
-        public Task<Result<WorkstationDto>> UpdateAsync(UpdateWorkstationRequest request, CancellationToken cancellationToken = default)
+        public Task<Result<WorkstationDto>> UpdateAsync(UpdateWorkstationRequest request, string? confirmationToken = null, CancellationToken cancellationToken = default)
         {
             Updated.Add(request);
             var match = _workstations.First(w => w.Id == request.Id);
@@ -818,7 +818,7 @@ public sealed class ManagementFormsTests
         public Task<Result<UserDto>> GetByIdAsync(int id, CancellationToken cancellationToken = default)
             => throw new NotImplementedException();
 
-        public Task<Result<UserDto>> CreateAsync(CreateUserRequest request, CancellationToken cancellationToken = default)
+        public Task<Result<UserDto>> CreateAsync(CreateUserRequest request, string? confirmationToken = null, CancellationToken cancellationToken = default)
         {
             Created.Add(request);
             var created = new UserDto(_users.Count + 1, request.UserName, request.FullName, request.Role, true, false, null);
@@ -826,26 +826,26 @@ public sealed class ManagementFormsTests
             return Task.FromResult(Result<UserDto>.Success(created));
         }
 
-        public Task<Result<UserDto>> UpdateRoleAsync(int id, UserRole newRole, CancellationToken cancellationToken = default)
+        public Task<Result<UserDto>> UpdateRoleAsync(int id, UserRole newRole, string? confirmationToken = null, CancellationToken cancellationToken = default)
         {
             var match = _users.First(u => u.Id == id);
             var updated = match with { Role = newRole };
             return Task.FromResult(Result<UserDto>.Success(updated));
         }
 
-        public Task<Result> ResetPasswordAsync(int id, string temporaryPassword, CancellationToken cancellationToken = default)
+        public Task<Result> ResetPasswordAsync(int id, string temporaryPassword, string? confirmationToken = null, CancellationToken cancellationToken = default)
         {
             ResetPasswords[id] = temporaryPassword;
             return Task.FromResult(Result.Success());
         }
 
-        public Task<Result> DeactivateAsync(int id, CancellationToken cancellationToken = default)
+        public Task<Result> DeactivateAsync(int id, string? confirmationToken = null, CancellationToken cancellationToken = default)
         {
             DeactivatedIds.Add(id);
             return Task.FromResult(Result.Success());
         }
 
-        public Task<Result> ReactivateAsync(int id, CancellationToken cancellationToken = default)
+        public Task<Result> ReactivateAsync(int id, string? confirmationToken = null, CancellationToken cancellationToken = default)
             => Task.FromResult(Result.Success());
     }
 
@@ -861,7 +861,7 @@ public sealed class ManagementFormsTests
         public Task<AppSettingsModel> GetSettingsAsync(CancellationToken cancellationToken = default)
             => Task.FromResult(Current);
 
-        public Task<Result> UpdateSettingsAsync(UpdateSettingsRequest request, CancellationToken cancellationToken = default)
+        public Task<Result> UpdateSettingsAsync(UpdateSettingsRequest request, string? confirmationToken = null, CancellationToken cancellationToken = default)
         {
             Current = new AppSettingsModel(
                 request.DefaultCooldownMinutes,

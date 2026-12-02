@@ -60,6 +60,8 @@ public static class DependencyInjection
         services.AddTransient<CreateUserDialog>();
         services.AddTransient<ChangeUserRoleDialog>();
         services.AddTransient<ResetUserPasswordDialog>();
+        services.AddTransient<ConfirmPasswordDialog>();
+        services.AddTransient<IPasswordConfirmer, PasswordConfirmer>();
         services.AddTransient<SettingsForm>();
         services.AddTransient<Controls.ReportsControl>();
         services.AddTransient<Forms.IssueQrDialog>();

@@ -18,6 +18,7 @@ public sealed class AuthService : IAuthService
     private readonly ICurrentUserSession _currentUserSession;
     private readonly ICurrentWorkstationSession _workstationSession;
     private readonly SupervisorApprovalStore _approvals;
+    private readonly PasswordConfirmationStore _confirmations;
     private readonly IValidator<FirstRunAdminRequest> _firstRunValidator;
     private readonly IValidator<LoginRequest> _loginValidator;
     private readonly IValidator<ChangePasswordRequest> _changePasswordValidator;
@@ -30,9 +31,11 @@ public sealed class AuthService : IAuthService
         IValidator<FirstRunAdminRequest> firstRunValidator,
         IValidator<LoginRequest> loginValidator,
         IValidator<ChangePasswordRequest> changePasswordValidator,
-        SupervisorApprovalStore approvals)
+        SupervisorApprovalStore approvals,
+        PasswordConfirmationStore confirmations)
     {
         _approvals = approvals;
+        _confirmations = confirmations;
         _uowFactory = uowFactory;
         _passwordHasher = passwordHasher;
         _currentUserSession = currentUserSession;
@@ -337,6 +340,28 @@ public sealed class AuthService : IAuthService
 
         var token = _approvals.Issue(supervisor.Value.Id, _workstationSession.WorkstationId);
         return new SupervisorApprovalDto(token, supervisor.Value.Id, supervisor.Value.FullName);
+    }
+
+    public async Task<Result<string>> ConfirmCurrentUserAsync(string password, CancellationToken cancellationToken = default)
+    {
+        if (_currentUserSession.UserId is not int userId)
+        {
+            return Errors.General.Unauthorized;
+        }
+
+        if (string.IsNullOrEmpty(password))
+        {
+            return Errors.Auth.InvalidCredentials;
+        }
+
+        await using var uow = _uowFactory.Create();
+        var user = await uow.Users.GetByIdAsync(userId, cancellationToken);
+        if (user is null || !user.IsActive || !_passwordHasher.VerifyPassword(password, user.PasswordHash, out _))
+        {
+            return Errors.Auth.InvalidCredentials;
+        }
+
+        return _confirmations.Issue(userId, _workstationSession.WorkstationId);
     }
 
     private async Task<Result<UserDto>> ValidateSupervisorCredentialsAsync(string userName, string password, CancellationToken cancellationToken)
