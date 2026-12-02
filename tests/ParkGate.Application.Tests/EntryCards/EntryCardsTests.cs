@@ -241,6 +241,89 @@ public sealed class EntryCardsTests
         log.Entries.Count.ShouldBe(4);
     }
 
+    // ── ADR-032: the short 40-digit card QR ──
+
+    [Fact]
+    public async Task IssueAsync_NewCard_PrintsTheShort40DigitQr()
+    {
+        using var signer = new QrTokenSigner(ECDsa.Create(_issuingKey.ExportParameters(true)), KeyId);
+        var parkClock = new ParkClock(ScanTestUow(), new StubSettingsService());
+        var issuer = new EntryCardIssuer(signer, new FakeEntryCardRepository(), parkClock, new EntryCardOptions());
+
+        var card = await issuer.IssueAsync(Guid.NewGuid());
+
+        card.QrText.Length.ShouldBe(ShortCardToken.DigitLength);
+        ShortCardToken.TryDecode(card.QrText, out var cardId).ShouldBeTrue();
+        cardId.ShouldBe(card.CardId);
+    }
+
+    [Theory]
+    [InlineData("2026-11-13T21:30:00Z", CardScanStatus.Accepted)] // 23:30 in Tripoli: still the 13th
+    [InlineData("2026-11-13T22:30:00Z", CardScanStatus.Expired)]  // 00:30 in Tripoli: already the 14th
+    public async Task ScanAsync_ShortQr_TakesTheExpiryFromTheDatabase(string dbUtcNow, CardScanStatus expected)
+    {
+        using var verifier = new QrTokenVerifier([new QrPublicKey(KeyId, _issuingKey.ExportSubjectPublicKeyInfo())]);
+        var repo = new FakeEntryCardRepository();
+        var cardId = QrTokenSigner.NewCardId();
+        await repo.ReplaceActiveCardAsync(Guid.NewGuid(), cardId, KeyId, new DateOnly(2026, 11, 13));
+        var uowFactory = new FakeUnitOfWorkFactory();
+        uowFactory.CurrentUow.CurrentDbTime = DateTime.Parse(dbUtcNow, null, System.Globalization.DateTimeStyles.AdjustToUniversal);
+        var scanner = new CardScanService(verifier, repo, new FakeCardScanLog(),
+            new ParkClock(uowFactory, new StubSettingsService()), new GateStation("GATE-1"));
+
+        var result = await scanner.ScanAsync(ShortCardToken.Encode(cardId));
+
+        result.Status.ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task ScanAsync_ShortQrOfAnUnknownCard_ReturnsNotFoundAndLogsTheCardId()
+    {
+        using var verifier = new QrTokenVerifier([new QrPublicKey(KeyId, _issuingKey.ExportSubjectPublicKeyInfo())]);
+        var log = new FakeCardScanLog();
+        var scanner = new CardScanService(verifier, new FakeEntryCardRepository(), log,
+            new ParkClock(ScanTestUow(), new StubSettingsService()), new GateStation("GATE-1"));
+        var cardId = Guid.NewGuid();
+
+        var result = await scanner.ScanAsync(ShortCardToken.Encode(cardId));
+
+        result.Status.ShouldBe(CardScanStatus.NotFound);
+        log.Entries.ShouldHaveSingleItem().CardId.ShouldBe(cardId);
+    }
+
+    [Fact]
+    public async Task ScanAsync_ShortQrIssuedWithARevokedKey_ReturnsUnknownKey()
+    {
+        using var verifier = new QrTokenVerifier([new QrPublicKey(KeyId, _issuingKey.ExportSubjectPublicKeyInfo())]);
+        var repo = new FakeEntryCardRepository();
+        var cardId = QrTokenSigner.NewCardId();
+        await repo.ReplaceActiveCardAsync(Guid.NewGuid(), cardId, 99, new DateOnly(2027, 1, 1));
+        var scanner = new CardScanService(verifier, repo, new FakeCardScanLog(),
+            new ParkClock(ScanTestUow(), new StubSettingsService()), new GateStation("GATE-1"));
+
+        var result = await scanner.ScanAsync(ShortCardToken.Encode(cardId));
+
+        result.Status.ShouldBe(CardScanStatus.UnknownKey);
+    }
+
+    [Fact]
+    public async Task ScanAsync_OldSigned203DigitQr_IsStillAccepted()
+    {
+        using var signer = new QrTokenSigner(ECDsa.Create(_issuingKey.ExportParameters(true)), KeyId);
+        using var verifier = new QrTokenVerifier([new QrPublicKey(KeyId, _issuingKey.ExportSubjectPublicKeyInfo())]);
+        var repo = new FakeEntryCardRepository();
+        var beneficiaryId = Guid.NewGuid();
+        var cardId = QrTokenSigner.NewCardId();
+        await repo.ReplaceActiveCardAsync(beneficiaryId, cardId, KeyId, new DateOnly(2027, 10, 8));
+        var scanner = new CardScanService(verifier, repo, new FakeCardScanLog(),
+            new ParkClock(ScanTestUow(), new StubSettingsService()), new GateStation("GATE-1"));
+
+        var result = await scanner.ScanAsync(signer.Encode(cardId, new DateOnly(2027, 10, 8)));
+
+        result.IsAccepted.ShouldBeTrue();
+        result.BeneficiaryId.ShouldBe(beneficiaryId);
+    }
+
     // ── R3.7: expiry is checked against the park's business date from the database clock ──
 
     [Theory]
@@ -290,7 +373,7 @@ public sealed class EntryCardsTests
 
     private sealed class FakeEntryCardRepository : IEntryCardRepository
     {
-        private readonly Dictionary<Guid, (Guid BeneficiaryId, bool IsRevoked)> _cards = new();
+        private readonly Dictionary<Guid, (Guid BeneficiaryId, bool IsRevoked, byte KeyId, DateOnly ExpiresOn)> _cards = new();
         public bool PermitActive { get; set; } = true;
 
         public Task<EntryCardRecord?> FindAsync(Guid cardId, CancellationToken ct = default)
@@ -300,17 +383,18 @@ public sealed class EntryCardsTests
                 return Task.FromResult<EntryCardRecord?>(null);
             }
 
-            return Task.FromResult<EntryCardRecord?>(new EntryCardRecord(cardId, c.BeneficiaryId, c.IsRevoked, PermitActive));
+            return Task.FromResult<EntryCardRecord?>(
+                new EntryCardRecord(cardId, c.BeneficiaryId, c.IsRevoked, PermitActive, c.KeyId, c.ExpiresOn));
         }
 
         public Task ReplaceActiveCardAsync(Guid beneficiaryId, Guid cardId, byte keyId, DateOnly expiresOn, CancellationToken ct = default)
         {
             foreach (var existing in _cards.Where(kvp => kvp.Value.BeneficiaryId == beneficiaryId && !kvp.Value.IsRevoked).ToList())
             {
-                _cards[existing.Key] = (beneficiaryId, true);
+                _cards[existing.Key] = existing.Value with { IsRevoked = true };
             }
 
-            _cards[cardId] = (beneficiaryId, false);
+            _cards[cardId] = (beneficiaryId, false, keyId, expiresOn);
             return Task.CompletedTask;
         }
 
@@ -318,7 +402,7 @@ public sealed class EntryCardsTests
         {
             if (_cards.TryGetValue(cardId, out var c))
             {
-                _cards[cardId] = (c.BeneficiaryId, true);
+                _cards[cardId] = c with { IsRevoked = true };
             }
             return Task.CompletedTask;
         }

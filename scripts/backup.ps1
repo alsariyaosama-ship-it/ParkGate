@@ -52,6 +52,8 @@ param (
 )
 
 $ErrorActionPreference = "Stop"
+# Set before any Write-Log: a caller running Set-StrictMode (Update-Database.ps1) would fail on an unset variable.
+$script:LogFile = $null
 
 function Get-SqlServiceAccount {
     param ([string]$Instance)
@@ -70,13 +72,25 @@ function Invoke-Icacls {
     }
 }
 
+function Invoke-Takeown {
+    param ([string]$Target)
+    # /A gives ownership to the Administrators group, not to the user running the script.
+    & takeown.exe /F $Target /A | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not take ownership of $Target (takeown exit code $LASTEXITCODE). Run as Administrator."
+    }
+}
+
 function Set-BackupFolderAcl {
     param ([string]$Path, [string]$ServiceAccount)
     # *S-1-5-32-544 = Administrators, *S-1-5-18 = SYSTEM; SIDs work on any Windows display language.
     # 1. Files left by earlier runs can carry their own ACL that even administrators cannot write through.
-    #    The Administrators group takes ownership (icacls uses the restore privilege of an elevated run),
-    #    and an owner can always rewrite the ACL.
-    Invoke-Icacls -Arguments @($Path, "/setowner", "*S-1-5-32-544", "/T", "/C", "/Q") -Step "take ownership of $Path"
+    #    takeown uses the take-ownership privilege of an elevated run and gives the Administrators group ownership;
+    #    an owner can always rewrite the ACL. icacls /setowner is not used: it needs WRITE_OWNER on the file and was
+    #    refused on such a file (2026-12-01). Order: the folder, then Administrators can list it, then each item.
+    Invoke-Takeown -Target $Path
+    Invoke-Icacls -Arguments @($Path, "/grant", "*S-1-5-32-544:(OI)(CI)F", "/Q") -Step "let Administrators read $Path"
+    Get-ChildItem -LiteralPath $Path -Recurse -Force | ForEach-Object { Invoke-Takeown -Target $_.FullName }
 
     # 2. The folder itself: no inherited access (Users, Authenticated Users), only what the backup needs.
     Invoke-Icacls -Arguments @($Path, "/inheritance:r", "/grant:r", "*S-1-5-32-544:(OI)(CI)F", "*S-1-5-18:(OI)(CI)F", "${ServiceAccount}:(OI)(CI)M", "/Q") -Step "restrict access to $Path"

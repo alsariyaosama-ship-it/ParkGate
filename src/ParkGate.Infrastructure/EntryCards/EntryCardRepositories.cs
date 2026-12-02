@@ -31,7 +31,7 @@ public sealed class EntryCardRepository : IEntryCardRepository
                 join holder in context.Beneficiaries on card.BeneficiaryId equals holder.Id
                 join org in context.Organizations on holder.OrganizationId equals org.Id
                 where card.CardId == cardId
-                select new EntryCardRecord(card.CardId, card.BeneficiaryId, card.RevokedAtUtc != null, org.IsActive))
+                select new EntryCardRecord(card.CardId, card.BeneficiaryId, card.RevokedAtUtc != null, org.IsActive, card.KeyId, card.ExpiresOn))
             .SingleOrDefaultAsync(ct);
     }
 

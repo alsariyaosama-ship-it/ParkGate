@@ -1,9 +1,10 @@
 <#
 .SYNOPSIS
-    Creates or upgrades the ParkGate database on the server and sets up the least-privilege SQL login (R6.5).
+    Sets up the least-privilege SQL login, the desk connection file and the firewall on the server (R6.5).
 .DESCRIPTION
-    Run on the SQL Server machine as Administrator. Safe to run again (every upgrade runs it).
-    1. Applies the EF Core migrations with the administrator's Windows account (the migration account).
+    Run on the SQL Server machine as Administrator, AFTER Update-Database.ps1, which backs up the database and
+    applies the migrations. Since 2026-12-01 neither the installer nor this script applies migrations. Safe to run again.
+    1. Checks that the database exists and has migrations applied.
     2. Checks that SQL Server accepts SQL logins (Mixed Mode, DEPLOYMENT.md 2.1).
     3. Creates the SQL login the desks use (default parkgate_app): read, write and backup only, no schema rights.
        A new login gets a generated password, shown once. An existing login keeps its password unless
@@ -11,7 +12,7 @@
     4. Saves that login in %ProgramData%\ParkGate\connection.dat (DPAPI, this machine) when the password is known.
     5. Opens TCP 1433 and UDP 1434 for private and domain networks only, and warns about a Public network.
 .EXAMPLE
-    .\Setup-ProductionDatabase.ps1 -MigrationBundlePath "C:\Program Files\ParkGate\database\ParkGate.Migrations.exe"
+    .\Update-Database.ps1; .\Setup-ProductionDatabase.ps1
 .EXAMPLE
     .\Setup-ProductionDatabase.ps1 -ResetAppPassword     # new password for parkgate_app; then update every desk
 #>
@@ -19,7 +20,6 @@
 param(
     [string]$SqlServer = ".\SQLEXPRESS",
     [string]$Database = "ParkGate",
-    [string]$MigrationBundlePath = "",
     [string]$AppLogin = "parkgate_app",
     [SecureString]$AppPassword,
     [switch]$ResetAppPassword,
@@ -49,17 +49,7 @@ if ($Database -notmatch '^[A-Za-z_][A-Za-z0-9_]{0,63}$') {
     throw "Database may contain only letters, digits and underscores."
 }
 
-$repositoryRoot = Split-Path -Parent $PSScriptRoot
-if ([string]::IsNullOrWhiteSpace($MigrationBundlePath)) {
-    $MigrationBundlePath = Join-Path $repositoryRoot "artifacts\production\database\ParkGate.Migrations.exe"
-}
-
-if (-not (Test-Path -LiteralPath $MigrationBundlePath -PathType Leaf)) {
-    throw "Migration bundle was not found at '$MigrationBundlePath'. Run scripts\Build-Production.ps1 first."
-}
-
 $adminConnection = "Server=$SqlServer;Database=master;Integrated Security=True;TrustServerCertificate=True"
-$migrationConnection = "Server=$SqlServer;Database=$Database;Trusted_Connection=True;MultipleActiveResultSets=True;TrustServerCertificate=True"
 
 function Invoke-Sql {
     param([string]$Sql, [switch]$Scalar)
@@ -119,14 +109,10 @@ function Save-ConnectionFile([string]$ConnectionString) {
 
 Write-Host "Target: $SqlServer / $Database"
 
-# ── 1. Migrations, with the administrator's Windows account ──────────────────
-if ($PSCmdlet.ShouldProcess("$SqlServer\$Database", "Apply ParkGate EF Core migrations")) {
-    & $MigrationBundlePath --connection $migrationConnection
-    if ($LASTEXITCODE -ne 0) {
-        throw "Migration bundle failed with exit code $LASTEXITCODE."
-    }
-
-    Write-Host "Database created or updated." -ForegroundColor Green
+# ── 1. The database must exist and be migrated (Update-Database.ps1) ────────
+$migrated = [int](Invoke-Sql -Scalar "SELECT CASE WHEN DB_ID(N'$Database') IS NULL THEN 0 WHEN OBJECT_ID(N'[$Database].dbo.__EFMigrationsHistory') IS NULL THEN 0 ELSE 1 END")
+if ($migrated -eq 0) {
+    throw "Database $Database does not exist or has no migrations. Run Update-Database.ps1 first, then this script again."
 }
 
 # ── 2. SQL logins must be allowed (Mixed Mode) ───────────────────────────────

@@ -16,14 +16,34 @@ public sealed class ReceiptSlipsTests
 
         Texts(slip).ShouldBe(
         [
+            "بطاقة دخول مجاني",
             Strings.Slip_CompanyName,
             Strings.Slip_ParkName,
             "[QR]",
             "صندوق التضامن الاجتماعي",
             Strings.Slip_Welcome,
-            Strings.Slip_EntryTitle,
             string.Format(Strings.Slip_EntryRule, "كل 30 يوماً"),
         ]);
+    }
+
+    [Fact]
+    public void EntryCardAndGiftVoucher_OpenWithTitlesThatTellThemApart()
+    {
+        // The gift prints white on a black band, the card a plain large title: told apart at a glance.
+        var card = (SlipText)ReceiptSlips.EntryCard("جهة", 1440).Items[0];
+        var gift = (SlipText)ReceiptSlips.GiftVoucher("جهة", 1).Items[0];
+
+        card.ShouldBe(new SlipText("بطاقة دخول مجاني", SlipTextStyle.Title));
+        gift.ShouldBe(new SlipText("قسيمة هدية", SlipTextStyle.Banner));
+    }
+
+    [Fact]
+    public void Layout_Banner_AddsRoomAboveAndBelowTheText()
+    {
+        var layout = ReceiptPrinter.Layout(ReceiptSlips.GiftVoucher("جهة", 1), _ => 20);
+
+        layout.Items[0].Height.ShouldBe(20 + (2 * ReceiptPrinter.BannerPadding));
+        layout.Items[1].Height.ShouldBe(20);
     }
 
     [Theory]
@@ -49,13 +69,13 @@ public sealed class ReceiptSlipsTests
 
         Texts(slip).ShouldBe(
         [
+            "قسيمة هدية",
             Strings.Slip_CompanyName,
             Strings.Slip_ParkName,
             "[QR]",
             "صندوق التضامن الاجتماعي",
-            Strings.Slip_Welcome,
             Strings.Slip_GiftCongrats,
-            Strings.Slip_GiftValidToday,
+            "القسيمة صالحة لهذا اليوم فقط.",
             Strings.Slip_GiftPickup,
             string.Format(Strings.Slip_GiftNumber, 123),
         ]);
@@ -96,7 +116,8 @@ public sealed class ReceiptSlipsTests
             Strings.Slip_CompanyName,
             Strings.Slip_ParkName,
             "صندوق التضامن الاجتماعي",
-            "عدد الأشخاص: 3",
+            "عدد الأشخاص",
+            "3",
             "صاحب البطاقة + مرافقان",
             "المرافقون: بالغ 1 · طفل 1 · رضيع 1",
             "22/11/2026  03:05 م",
@@ -109,7 +130,8 @@ public sealed class ReceiptSlipsTests
     {
         var slip = Receipt(3, Companions(adults: 2));
 
-        slip.Items.OfType<SlipText>().Single(t => t.Text.StartsWith("عدد الأشخاص")).Style.ShouldBe(SlipTextStyle.Total);
+        slip.Items.OfType<SlipText>().Single(t => t.Text == "عدد الأشخاص").Style.ShouldBe(SlipTextStyle.TotalLabel);
+        slip.Items.OfType<SlipText>().Single(t => t.Text == "3").Style.ShouldBe(SlipTextStyle.Total);
         slip.Items.OfType<SlipText>().Single(t => t.Text == "شباك 1   واصل رقم 57").Style.ShouldBe(SlipTextStyle.Small);
         slip.Items.ShouldNotContain(i => i is SlipQr);
     }
@@ -125,8 +147,9 @@ public sealed class ReceiptSlipsTests
     {
         var slip = Receipt(1 + countedCompanions, Companions(adults: countedCompanions));
 
-        Texts(slip)[3].ShouldBe($"عدد الأشخاص: {1 + countedCompanions}");
-        Texts(slip)[4].ShouldBe(expected);
+        Texts(slip)[3].ShouldBe("عدد الأشخاص");
+        Texts(slip)[4].ShouldBe($"{1 + countedCompanions}");
+        Texts(slip)[5].ShouldBe(expected);
     }
 
     [Fact]
@@ -139,7 +162,8 @@ public sealed class ReceiptSlipsTests
             Strings.Slip_CompanyName,
             Strings.Slip_ParkName,
             "صندوق التضامن الاجتماعي",
-            "عدد الأشخاص: 1",
+            "عدد الأشخاص",
+            "1",
             "صاحب البطاقة فقط",
             "22/11/2026  03:05 م",
             "شباك 1   واصل رقم 57",
@@ -151,9 +175,10 @@ public sealed class ReceiptSlipsTests
     {
         var slip = Receipt(1, Companions(infants: 2));
 
-        Texts(slip)[3].ShouldBe("عدد الأشخاص: 1");
-        Texts(slip)[4].ShouldBe("صاحب البطاقة فقط");
-        Texts(slip)[5].ShouldBe("المرافقون: رضيع 2");
+        Texts(slip)[3].ShouldBe("عدد الأشخاص");
+        Texts(slip)[4].ShouldBe("1");
+        Texts(slip)[5].ShouldBe("صاحب البطاقة فقط");
+        Texts(slip)[6].ShouldBe("المرافقون: رضيع 2");
     }
 
     [Fact]
@@ -169,7 +194,7 @@ public sealed class ReceiptSlipsTests
     {
         ReceiptSlips.EntryCard("جهة", 1440).Items.Count(i => i is SlipQr).ShouldBe(1);
         ReceiptSlips.GiftVoucher("جهة", 1).Items.Count(i => i is SlipQr).ShouldBe(1);
-        ReceiptSlips.EntryCard("جهة", 1440).Items[2].ShouldBeOfType<SlipQr>();
+        ReceiptSlips.EntryCard("جهة", 1440).Items[3].ShouldBeOfType<SlipQr>();
     }
 
     [Fact]
@@ -189,7 +214,42 @@ public sealed class ReceiptSlipsTests
     {
         using var document = ReceiptPrinter.CreateDocument(Receipt(3, Companions(adults: 2)), qr: null);
 
-        document.DefaultPageSettings.PaperSize.Width.ShouldBe(ReceiptPrinter.PaperWidth);
+        // 72 mm, the print head: an 80 mm page made the XP-80C cut the right 8 mm.
+        document.DefaultPageSettings.PaperSize.Width.ShouldBe(283);
+    }
+
+    [Theory]
+    [InlineData(283f, 0f, 1f)]        // printable area exactly the 72 mm column
+    [InlineData(315f, 0f, 1f)]        // wider area is not trusted (XP-80C reports 80 mm, prints 72): no shift
+    [InlineData(0f, 0f, 1f)]          // no printable area reported: the 72 mm page itself
+    public void PlaceContent_AreaAtLeastTheColumn_CentersWithoutScaling(float area, float offset, float scale)
+    {
+        var placement = ReceiptPrinter.PlaceContent(area);
+
+        placement.OffsetX.ShouldBe(offset, 0.01f);
+        placement.Scale.ShouldBe(scale, 0.0001f);
+    }
+
+    [Fact]
+    public void PlaceContent_AreaNarrowerThanTheColumn_ShrinksToFitInside()
+    {
+        // 48 mm printable width (a 58 mm printer): the whole column must stay inside, so nothing is cut.
+        var placement = ReceiptPrinter.PlaceContent(189f);
+
+        placement.OffsetX.ShouldBe(0f, 0.01f);
+        (ReceiptPrinter.PrintableWidth * placement.Scale).ShouldBe(189f, 0.01f);
+    }
+
+    [Fact]
+    public void EdgeMarks_SitAtBothEdgesOfThePage()
+    {
+        // The XP-80C driver trims blank side columns; ink at both edges keeps the slip centered.
+        var marks = ReceiptPrinter.EdgeMarks(ReceiptPrinter.PageWidth);
+
+        marks.Length.ShouldBe(2);
+        marks[0].Left.ShouldBe(0f);
+        marks[1].Right.ShouldBe(ReceiptPrinter.PageWidth);
+        marks.ShouldAllBe(m => m.Top == 0f && m.Width > 0f && m.Width <= 1f);
     }
 
     [Fact]

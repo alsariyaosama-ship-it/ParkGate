@@ -217,6 +217,38 @@ Append-only. To change a decision, add a new ADR that supersedes the old one and
 
 ---
 
+### ADR-031 — Migrations run from a server script, not from the installer
+- **Status:** Proposed (Osama asked for it, 2026-12-01)
+- **Context:** The 1.2.0 installer applied migrations through `Setup-ProductionDatabase.ps1`. On the production upgrade from 1.0.0, `AdoptEntryCards` failed because 1.0.0 had created `CardScanLog`, `EntryCards`, `QrSigningKeys`, a view and three procedures itself (ADR-030). The dev databases had been cleaned by hand in S35, so no test caught it.
+- **Decision:** The installer only copies files. `scripts/Update-Database.ps1`, run by hand as Administrator, backs up the database, moves the 1.0.0 entry-card objects to schema `legacy_v100` when `AdoptEntryCards` is not applied (nothing is deleted), applies the bundle and lists the result. `Setup-ProductionDatabase.ps1` no longer migrates; it checks that the database is migrated first.
+- **Consequences:** An upgrade is two scripts after the installer. Old QR entry cards stay readable in `legacy_v100` but are not valid in 1.2.0 and must be issued again. Tested on LocalDB with a database built to `RequeueGiftAndPolicyOutbox` plus the original `001_EntryCards.sql` and rows: failure reproduced, script fixed it, second run changed nothing.
+
+---
+
+### ADR-032 — Entry-card QR shortened to 40 digits
+- **Status:** Accepted (Osama, 2026-12-02; changes the entry-card part of ADR-028)
+- **Context:** A USB wedge scanner types the 203-digit signed QR one key at a time. On the desks the scan took too long, though the same scanner is fast with other systems. The signature is most of the length (64 of 84 bytes), and every desk is online and checks the database on each scan anyway.
+- **Decision:** New entry cards print format 2: the digit `2` followed by the random 128-bit card id as 39 zero-padded digits, 40 digits in all (`ShortCardToken`). The scan finds the card by id, then checks that the key it was issued with is still trusted (`EntryCards.KeyId`), the stored expiry (`EntryCards.ExpiresOn`), revocation and the organization permit. Only the issuing station can still issue, because issue needs the signing key. Old 203-digit cards are still accepted with their signature. Gift vouchers kept the signed format until ADR-033. No schema change.
+- **Consequences:** The QR is five times shorter and the image much less dense (version 2 instead of 7), so scans are fast. Forging a card needs a 128-bit random id that exists in the database, which cannot be guessed; a database copy alone could now print a card, which the signature used to prevent. Copying a printed card is unchanged (handled by re-entry rules and re-issue).
+
+---
+
+### ADR-033 — Gift voucher QR shortened to 40 digits
+- **Status:** Accepted (Osama, 2026-12-02; changes the gift part of ADR-028)
+- **Context:** The games desk scans gift vouchers with the same wedge scanners, and the 203-digit QR was as slow there as the entry card was (ADR-032).
+- **Decision:** New vouchers print the digit `3` followed by the random 128-bit voucher token, 40 digits (`ShortCardToken` with `QrPurpose.GiftVoucher`). The entry card keeps the digit `2`, so neither QR is accepted as the other. Redeeming finds the voucher by token, checks that the key it was issued with is still trusted (`GiftVouchers.KeyId`), then status and the issue day as before. Old 203-digit vouchers are still redeemed with their signature. No schema change.
+- **Consequences:** Same trade-off as ADR-032: an unguessable token checked in the database replaces the signature. A voucher is valid on its issue day only and redeemed once, so a copied voucher can be used at most once.
+
+---
+
+### ADR-034 — The workstation decides the screen; administration only from the office
+- **Status:** Accepted (Osama, 2026-12-02); implemented in phase F11
+- **Context:** Entry staff hold a custody of entry cards and games staff a custody of game tickets, and redeeming a gift at the entry desk would slow the entry queue; the client would blame the system. In an earlier system at another institution, a manager left a personal session open on a cashier machine: sales data was exposed and staff could change settings in the manager's name.
+- **Decision:** A permission is granted only when the role has it **and** the workstation type allows it. Types: entry desk (check-in, gift issue), games-ticket desk (gift redemption), office (everything else). Gift redemption never happens at an entry desk, whatever the role or settings. On desks every supervisor action asks for the supervisor's password at that moment. Workstation types change only from the office; the first office is the first-run admin's machine and a lost one is replaced by IT on the server. The office locks after 5 minutes idle and asks the user's password again before user, settings and workstation changes. Admins and supervisors may log in on a desk to cover for an operator and then work as an operator.
+- **Consequences:** A forgotten session on a desk gives nothing beyond an operator's rights. Supervisors go to the office for reports and visitor management. Roles stay three; no per-user permission table. A shared password is still outside what the system can stop.
+
+---
+
 <!-- Template for new ADRs:
 ### ADR-0XX — Title
 - **Status:** Proposed | Accepted | Superseded by ADR-0YY

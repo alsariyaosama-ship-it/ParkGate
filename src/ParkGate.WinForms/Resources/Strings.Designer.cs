@@ -702,7 +702,8 @@ internal class Strings
     internal static string Slip_CompanyName => GetString(nameof(Slip_CompanyName));
     internal static string Slip_ParkName => GetString(nameof(Slip_ParkName));
     internal static string Slip_Welcome => GetString(nameof(Slip_Welcome));
-    internal static string Slip_EntryTitle => GetString(nameof(Slip_EntryTitle));
+    internal static string Slip_EntryCardTitle => GetString(nameof(Slip_EntryCardTitle));
+    internal static string Slip_GiftBanner => GetString(nameof(Slip_GiftBanner));
     internal static string Slip_EntryRule => GetString(nameof(Slip_EntryRule));
     internal static string Slip_Every_Day => GetString(nameof(Slip_Every_Day));
     internal static string Slip_Every_TwoDays => GetString(nameof(Slip_Every_TwoDays));

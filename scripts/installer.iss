@@ -4,7 +4,7 @@
 #define MyAppName "ParkGate"
 #define MyAppArabicName "بوابة منتزه المرح العائلي"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.1.0"
+  #define MyAppVersion "1.2.0"
 #endif
 #define MyAppPublisher "منتزه المرح العائلي"
 #define MyAppExeName "ParkGate.WinForms.exe"
@@ -66,9 +66,10 @@ Source: "..\dist\client\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdir
 Source: "..\dist\client\Resources\Fonts\Cairo.ttf"; DestDir: "{autofonts}"; FontInstall: "Cairo"; Flags: onlyifdoesntexist uninsneveruninstall
 ; Automated backup script
 Source: "..\scripts\backup.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
-; Setup production database script (for server mode)
+; Server scripts, run by hand as Administrator (DEPLOYMENT.md §4 and §10): Update-Database.ps1 first, then Setup-ProductionDatabase.ps1
+Source: "..\scripts\Update-Database.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion; Check: IsServerMode
 Source: "..\scripts\Setup-ProductionDatabase.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion; Check: IsServerMode
-; Database migration bundle (installed and executed in server mode only)
+; Database migration bundle (server mode only). The installer does not run it; Update-Database.ps1 does (2026-12-01).
 Source: "..\dist\database\ParkGate.Migrations.exe"; DestDir: "{app}\database"; Flags: ignoreversion; Check: IsServerMode
 ; Sync Agent and its service scripts (server mode only). The service is installed by hand after set-cloud-key (DEPLOYMENT.md §8).
 Source: "..\dist\sync-agent\*"; DestDir: "{app}\sync-agent"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: IsServerMode
@@ -81,11 +82,11 @@ Name: "{group}\{cm:UninstallProgram,{#MyAppArabicName}}"; Filename: "{uninstalle
 Name: "{autodesktop}\{#MyAppArabicName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon; Comment: "{#MyAppArabicName}"; IconFilename: "{app}\Resources\Icons\app.ico"
 
 [Run]
-; 1. Configure server (run migrations, save connection, set firewall) in Server mode only
-; Visible window (R6.5): it shows the generated parkgate_app password once and waits for Enter.
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\Setup-ProductionDatabase.ps1"" -SqlServer "".\SQLEXPRESS"" -Database ""ParkGate"" -MigrationBundlePath ""{app}\database\ParkGate.Migrations.exe"""; StatusMsg: "جاري إنشاء وترقية قاعدة البيانات وضبط الاتصال بالخادم..."; Check: IsServerMode
+; The installer only copies files. On the server the database is updated by hand, as Administrator:
+; scripts\Update-Database.ps1 (backup, legacy 1.0.0 objects, migrations), then scripts\Setup-ProductionDatabase.ps1.
+; An upgrade from 1.0.0 stopped inside the installer on AdoptEntryCards (2026-12-01), so migrations left the installer.
 
-; 2. Launch ParkGate application
+; Launch ParkGate application
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent
 
 [Code]

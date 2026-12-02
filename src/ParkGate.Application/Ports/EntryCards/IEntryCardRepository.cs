@@ -1,7 +1,8 @@
 namespace ParkGate.Application.Ports.EntryCards;
 
 /// <summary>ما تحتاجه البوابة من قاعدة البيانات عن البطاقة الممسوحة.</summary>
-public sealed record EntryCardRecord(Guid CardId, Guid BeneficiaryId, bool IsRevoked, bool PermitActive);
+/// <remarks><see cref="KeyId"/> and <see cref="ExpiresOn"/> check the short QR, which carries neither (ADR-032).</remarks>
+public sealed record EntryCardRecord(Guid CardId, Guid BeneficiaryId, bool IsRevoked, bool PermitActive, byte KeyId, DateOnly ExpiresOn);
 
 public interface IEntryCardRepository
 {

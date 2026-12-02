@@ -927,15 +927,16 @@ public partial class CheckInDeskControl : UserControl
                 }
             }
 
-        // 1. Check if scanned input is a signed QR token (203 digits per QrTokenFormat.DigitLength)
-        if (normalized.Length == ParkGate.Domain.EntryCards.QrTokenFormat.DigitLength)
+        // 1. A scanned entry-card QR: the short 40-digit one (ADR-032) or the old signed 203-digit one.
+        if (ParkGate.Domain.EntryCards.EntryCardQr.LooksLikeToken(normalized))
         {
             using (new BusyScope(this, _btnSearch, _btnNewHolder))
             {
                 try
                 {
                     var scanResult = await _cardScanService.ScanAsync(normalized);
-                    if (!scanResult.IsAccepted)
+                    // Unreadable: not a QR after all (a card number of the same length), so it is looked up as one below.
+                    if (!scanResult.IsAccepted && scanResult.Status != ParkGate.Domain.EntryCards.CardScanStatus.Unreadable)
                     {
                         _statusBanner.SetDenied(scanResult.MessageAr, Strings.Ui_CheckInDesk_07);
                         PlayDeniedSound();

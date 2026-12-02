@@ -9,10 +9,10 @@
 
 | Field | Value |
 |---|---|
-| Last updated | 2026-11-22 |
-| Last session | S44 — R9.3, R9.5 (PR #26); F9 city and optional phone (PR #27); F10 entry receipt on `phase/f10-entry-receipt` |
-| Current phase | F9 and F10 done (T9.4 cloud sync paused with the web). Next: production rollout of the desktop app. Web work is paused (Osama, 2026-11-20) |
-| Working branch | `phase/f10-entry-receipt` on `phase/f9-visitor-city` on `phase/r9-docs`: merge PR #26, then #27, then the F10 PR |
+| Last updated | 2026-12-02 |
+| Last session | S45 — short 40-digit QR codes (ADR-032/033), slip titles, maximized window, test plan; F11 planned (ADR-034) |
+| Current phase | Next: F11 workstation roles (ADR-034, not started). Production rollout of the desktop app continues. Web work is paused (Osama, 2026-11-20) |
+| Working branch | `release/1.2.0` (PR #29); F11 goes on `phase/f11-workstation-roles` from it |
 | Build | `dotnet build ParkGate.sln -c Debug`: 0 errors, 0 warnings (the Pkcs advisories are gone, R8.2) |
 | .NET Unit tests | 1299 passed (non-integration): 279 domain + 318 application + 111 infrastructure + 591 architecture; Infrastructure with integration 188 |
 | .NET Integration tests | Infrastructure project 178 passed on LocalDB (integration and non-integration together) |
@@ -124,16 +124,11 @@ Run sessions on the dev machine (`claude` in `C:\dev\ParkGate`), not from the cl
 
 **S44 (2026-11-20):** R9.3 `AGENTS.md` (five production projects with `ParkGate.SyncAgent`; UI tests live in `ParkGate.ArchitectureTests`; the web test command was left out on Osama's request). R9.5 this handoff. R9 PR opened (`phase/r9-docs` → `main`, docs only).
 
-**Next, in order:**
-1. Osama reviews and merges PR #26 (R9 docs), then PR #27 (F9 city, optional phone), then the F10 PR (entry receipt). Apply both migrations and run TC-40 and TC-41 (TC-41 on the real 80 mm printer).
-2. **Rebuild the installer from `main`** (`scripts\build-installer.ps1`). The S40 build of 1.1.0 lacks T8.7 (tab-control crash at 125 %), F8 card patterns and R6.5; do not ship it.
-3. **Production rollout**, following `docs/DEPLOYMENT.md`: server mode on the real server (SQL Server Express, `Setup-ProductionDatabase.ps1` for migrations and `parkgate_app`, §3–§4), then one desk (§5, network must be Private), first-run admin (§6), readiness check (§7). Upgrading an existing 1.0.0 install: §10. Backups: `scripts\backup.ps1` as Administrator (§9).
-4. **Before opening to visitors:** set each organization's entry days in «الجهات» (all days allowed by default), enable gifts per organization where needed, and run the manual tests on the real machines: TC-36..TC-39, TC-32 (1366×768), TC-38 (125 %), TC-20 (Cairo missing), the R7.12 slips on the 80 mm printer.
-5. Collect trial feedback; each problem becomes a `fix/<name>` branch with a failing test first.
-
-**F9 (S44, Osama 2026-11-22):** phone optional (BR-15), optional city from a seeded `Cities` table (BR-32, 57 cities: his 16 first in his order, then the rest of the centre and west plus Sabha alphabetically; the 41 after Janzour were chosen by the agent, ask Osama to check). City box: `SearchableComboBox` (contains match, `ArabicSearchText` ignores hamza / ta marbuta / alef maqsura). `CityId` is excluded from the cloud outbox until the web has it (T9.4). Verified in a real window with typed keys (scratch probe), not yet at 125 % or by Osama.
-
-**F10 (S44, Osama 2026-11-22):** entry receipt printed silently on every granted desk entry and override (BR-33): total persons in 26 pt (infants = companion-limit-exempt categories are not counted), «صاحب البطاقة + …», breakdown, time, desk, `ReceiptNo` (identity, denied attempts also take numbers, so printed numbers have gaps). Setting `Entry.PrintEntryReceipt` (default on, not seeded). Print failure only adds «تعذّرت طباعة الواصل» to the banner. Printing is synchronous on the UI thread; a hung spooler could stall the desk briefly. Rendered through `PreviewPrintController` and checked by eye; not yet printed on paper.
+**Next, in order (2026-12-02):**
+1. **Phase F11 (ADR-034, approved by Osama 2026-12-02): the workstation decides the screen.** Read the phase in `docs/ROADMAP.md` (rules 1-5 and T11.1-T11.8), create `phase/f11-workstation-roles` from `release/1.2.0`, work the tasks in order. T11.6 is decided: a T-SQL script run in SSMS (see the task).
+2. Osama tries on the real desks, from `release/1.2.0`: the 40-digit entry-card QR and gift QR (scan speed), the slip titles (black «قسيمة هدية» band, «بطاقة دخول مجاني» title, check the band on paper), the maximized main window.
+3. `docs/TEST_PLAN_AR.md` is the full manual test plan; stage 12 changes with F11 (T11.8).
+4. Still open from 2026-12-01: merge PR #29 (`release/1.2.0`), production upgrade per `docs/DEPLOYMENT.md` §10 with `scripts/Update-Database.ps1`.
 
 ## Known issues (as of 1.1.0)
 
@@ -165,6 +160,13 @@ Run sessions on the dev machine (`claude` in `C:\dev\ParkGate`), not from the cl
 ---
 
 ## Session Log (last 10 sessions)
+
+### S45 — 2026-12-02 — QR scan fixes, short QR codes, slip titles, test plan, F11 plan
+- Desk card box was capped at 50 characters and cut the 203-digit QR (`14dfd3f`).
+- Entry-card QR is 40 digits (ADR-032, `4d4b618`); gift voucher QR too, purpose digit 3 (ADR-033, `80fc390`). Old 203-digit codes still accepted.
+- Gift voucher opens with a black «قسيمة هدية» band, entry card with «بطاقة دخول مجاني» (`a572834`); «القسيمة صالحة...» wording. Osama's pending receipt change committed separately (`d27b3b4`).
+- Main window opens maximized (`3f9a54a`). `docs/TEST_PLAN_AR.md` written (`c4b1f90`).
+- ADR-034 discussed and approved (workstation decides the screen); plan written as phase F11, not started.
 
 ### S44 — 2026-11-20 — R9.3, R9.5; R9 PR
 - 2026-11-22: F9 (T9.1–T9.3) delegated to a sonnet implementer in two slices, reviewed and committed by the lead. The branch was first cut from `main`, then rebased onto `phase/r9-docs` (unpushed) to avoid handoff conflicts; `USER_GUIDE_AR.md` conflict: the agent had edited the pre-R9.4 guide, so the change was re-applied by hand.
@@ -230,5 +232,3 @@ Run sessions on the dev machine (`claude` in `C:\dev\ParkGate`), not from the cl
 - After Osama agreed: R6.16 (mask in Application, seed row deleted), retention approved, backup ACL fix. R6.15 (migration `RemoveUnreadSoundSetting`; the new key is not seeded because saved desks already have it), `IAuditWriter` removed, R6.8 (option A). Found R6.16 (mask setting never read).
 - Tests: .NET 755 → 773 (integration 54 → 56), web 96 → 98.
 
-### S35 — 2026-11-18 — Phase R6: R6.1, R6.2, R6.12, R6.13, R6.14
-- See "Next session" for the summary. Tests 755 green.

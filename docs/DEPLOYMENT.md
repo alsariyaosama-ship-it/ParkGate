@@ -77,12 +77,12 @@ New-NetFirewallRule -DisplayName "ParkGate SQL Browser (UDP 1434)" `
 حساب واحد تشترك فيه الشبابيك كلها. أما من فعل ماذا فيُعرف من مستخدمي ParkGate وسجل التتبع، وليس من حساب SQL.
 
 ### 3.2 السكربت
-ينفّذه المثبّت تلقائيًا في وضع الخادم، في نافذة ظاهرة. ويمكن تشغيله يدويًا كمسؤول:
+لا يشغّله المثبّت. شغّله يدويًا كمسؤول **بعد** تحديث قاعدة البيانات بالسكربت `Update-Database.ps1` (القسم 4.2):
 ```powershell
-& "C:\Program Files\ParkGate\scripts\Setup-ProductionDatabase.ps1" -MigrationBundlePath "C:\Program Files\ParkGate\database\ParkGate.Migrations.exe"
+& "C:\Program Files\ParkGate\scripts\Setup-ProductionDatabase.ps1"
 ```
 ماذا يفعل:
-1. يطبّق الترحيلات بحساب Windows للمسؤول.
+1. يتأكد أن قاعدة البيانات موجودة وأن الترحيلات مطبّقة. إن لم تكن كذلك يتوقف ويطلب تشغيل `Update-Database.ps1` أولًا.
 2. يتأكد أن SQL Server يقبل حسابات SQL (Mixed Mode، القسم 2.1). إن لم يكن كذلك يتوقف ويشرح السبب.
 3. ينشئ `parkgate_app` بكلمة مرور قوية يولّدها، ويعرضها **مرة واحدة** وينتظر الضغط على Enter. سجّلها في مكان آمن، لأنك ستحتاجها على كل شباك.
 4. يحفظ الاتصال بهذا الحساب مشفرًا في `%ProgramData%\ParkGate\connection.dat` على الخادم.
@@ -94,7 +94,7 @@ New-NetFirewallRule -DisplayName "ParkGate SQL Browser (UDP 1434)" `
 ### 3.3 تغيير كلمة المرور
 إذا تسربت كلمة المرور أو نُسيت:
 ```powershell
-& "C:\Program Files\ParkGate\scripts\Setup-ProductionDatabase.ps1" -MigrationBundlePath "C:\Program Files\ParkGate\database\ParkGate.Migrations.exe" -ResetAppPassword
+& "C:\Program Files\ParkGate\scripts\Setup-ProductionDatabase.ps1" -ResetAppPassword
 ```
 يعرض السكربت كلمة المرور الجديدة ويحدّث اتصال الخادم. ثم أدخلها على كل شباك من شاشة الاتصال (القسم 5.3).
 
@@ -116,7 +116,19 @@ New-NetFirewallRule -DisplayName "ParkGate SQL Browser (UDP 1434)" `
 الأمر اليدوي المكافئ يحتاج `--startup-project src/ParkGate.Infrastructure`، لأن مشروع WinForms لا يصلح لأدوات EF.
 
 ### 4.2 تطبيق الحزمة على الخادم
-سكربت الإعداد (القسم 3.2) يطبّق الحزمة تلقائيًا. لتطبيقها يدويًا، نفّذها على الخادم كمسؤول بحساب Windows:
+المثبّت **لا يطبّق الترحيلات** (منذ 2026-12-01). بعد تثبيت المثبّت في وضع الخادم، افتح PowerShell كمسؤول وشغّل:
+```powershell
+& "C:\Program Files\ParkGate\scripts\Update-Database.ps1"
+```
+ماذا يفعل:
+1. يأخذ نسخة احتياطية كاملة بالسكربت `backup.ps1`، ويتوقف إن لم يجد ملف `.bak` جديدًا.
+2. في الترقية من 1.0.0: ينقل جداول بطاقات الدخول القديمة (`QrSigningKeys`، `EntryCards`، `CardScanLog`) ومعها الـ view والإجراءات الثلاثة إلى المخطط `legacy_v100`. لا يحذف شيئًا، لكن بطاقات QR القديمة لا تعمل في الإصدار الجديد، فتُصدر من جديد.
+3. يطبّق الترحيلات بحساب Windows للمسؤول.
+4. يعرض آخر الترحيلات المطبّقة.
+
+تشغيله مرة ثانية آمن: إذا كانت القاعدة محدّثة فلا يغيّر شيئًا. بعده شغّل `Setup-ProductionDatabase.ps1` (القسم 3.2).
+
+الأمر اليدوي للحزمة وحدها، دون نسخ احتياطي ودون نقل الجداول القديمة:
 ```powershell
 .\ParkGate.Migrations.exe --connection "Server=.\SQLEXPRESS;Database=ParkGate;Trusted_Connection=True;TrustServerCertificate=True"
 ```
@@ -292,7 +304,7 @@ dotnet publish src/ParkGate.WinForms/ParkGate.WinForms.csproj `
 
 ---
 
-## 10. الترقية من الإصدار 1.0.0 إلى 1.1.0
+## 10. الترقية من الإصدار 1.0.0 إلى 1.2.0
 
 نفّذ الخطوات بالترتيب. الترقية تحتاج إيقاف العمل على الشبابيك لفترة قصيرة.
 
@@ -301,7 +313,7 @@ dotnet publish src/ParkGate.WinForms/ParkGate.WinForms.csproj `
    ```powershell
    .\scripts\build-installer.ps1
    ```
-   الناتج `dist\installer\ParkGate_Setup_v1.1.0.exe`. البرنامج فيه مضمّن مع .NET 10.0.15، فلا تحتاج أجهزة الشبابيك تثبيت .NET.
+   الناتج `dist\installer\ParkGate_Setup_v1.2.0.exe`. البرنامج فيه مضمّن مع .NET 10.0.15، فلا تحتاج أجهزة الشبابيك تثبيت .NET.
 2. أغلق البرنامج على كل الشبابيك.
 3. على جهاز الخادم، افتح PowerShell كمسؤول، ثم خذ نسخة احتياطية:
    ```powershell
@@ -314,18 +326,23 @@ dotnet publish src/ParkGate.WinForms/ParkGate.WinForms.csproj `
    ```
 
 ### 10.2 الخادم
-1. شغّل `ParkGate_Setup_v1.1.0.exe` واختر وضع الخادم.
-2. يطبّق المثبّت الترحيلات الجديدة بحزمة `database\ParkGate.Migrations.exe`، ثم يحفظ الاتصال في `connection.dat`.
-   - من الترحيلات الجديدة: جداول بطاقات الدخول تحت EF، وتاريخ آخر هدية، وأيام دخول الجهات.
-   - بيانات بطاقات الدخول القديمة كانت تجريبية، ولا تُنقل (ADR-025).
-3. إذا أردت تطبيق الترحيلات يدويًا بدل المثبّت:
+1. شغّل `ParkGate_Setup_v1.2.0.exe` واختر وضع الخادم.
+2. المثبّت ينسخ الملفات فقط. بعده افتح PowerShell كمسؤول وحدّث قاعدة البيانات (القسم 4.2):
    ```powershell
-   & "C:\Program Files\ParkGate\database\ParkGate.Migrations.exe" --connection "Server=.\SQLEXPRESS;Database=ParkGate;Trusted_Connection=True;TrustServerCertificate=True"
+   & "C:\Program Files\ParkGate\scripts\Update-Database.ps1"
    ```
-   الاتصال بحساب Windows للمسؤول، وهو حساب الترحيل (القسم 3.1).
-4. في أول ترقية ينشئ المثبّت الحساب `parkgate_app` ويعرض كلمة مروره مرة واحدة (القسم 3.2). سجّلها، لأن الشبابيك تحتاجها في الخطوة 10.4.
+   - من الترحيلات الجديدة: جداول بطاقات الدخول تحت EF، وتاريخ آخر هدية، وأيام دخول الجهات، وأنماط أرقام البطاقات.
+   - في 1.2.0 أيضًا: جدول المدن (57 مدينة)، والهاتف صار اختياريًا، ورقم واصل لكل محاولة دخول. تأخذ محاولات الدخول القديمة أرقامًا تلقائيًا.
+   - جداول بطاقات الدخول في 1.0.0 أنشأها البرنامج نفسه خارج الترحيلات، ولذلك فشل الترحيل `AdoptEntryCards` داخل المثبّت. السكربت ينقلها الآن إلى `legacy_v100` قبل الترحيل.
+3. ثم شغّل سكربت الإعداد:
+   ```powershell
+   & "C:\Program Files\ParkGate\scripts\Setup-ProductionDatabase.ps1"
+   ```
+   في أول ترقية ينشئ الحساب `parkgate_app` ويعرض كلمة مروره مرة واحدة (القسم 3.2). سجّلها، لأن الشبابيك تحتاجها في الخطوة 10.4.
 
 ### 10.3 خدمة المزامنة
+هذه الخطوة تلزم فقط إذا كانت لوحة الويب مستخدمة. العمل على الويب مؤجل الآن، لذلك يمكن تأجيلها. لكن إذا كانت خدمة 1.0.0 القديمة مثبتة، فأزلها بالخطوة 1 حتى لا تعمل بإعدادات قديمة.
+
 1. أزل الخدمة القديمة:
    ```powershell
    & "C:\Program Files\ParkGate\scripts\uninstall-sync-service.ps1"
@@ -342,18 +359,22 @@ dotnet publish src/ParkGate.WinForms/ParkGate.WinForms.csproj `
    يجد السكربت الوكيل في `C:\Program Files\ParkGate\sync-agent` تلقائيًا.
 
 ### 10.4 أجهزة الشبابيك
-شغّل `ParkGate_Setup_v1.1.0.exe` على كل شباك واختر وضع الشباك.
+شغّل `ParkGate_Setup_v1.2.0.exe` على كل شباك واختر وضع الشباك.
 ثم افتح البرنامج، وغيّر الاتصال إلى حساب SQL `parkgate_app` بكلمة المرور التي عرضها سكربت الخادم (القسم 5.3). بعد ذلك لا تحتاج الشبابيك حسابات Windows مطابقة للخادم.
 
 ### 10.5 لوحة الويب
+مؤجلة مع العمل على الويب. نفّذها فقط إذا كانت اللوحة مستخدمة.
+
 - ابنِ الحزمة وانشرها حسب `docs/DEPLOYMENT_WEB_CPANEL.md` §6. اللوحة تحتاج الآن PHP 8.4.1 أو أحدث.
 - إذا أُنشئت قاعدة السحابة قبل R2، فبنيتها قديمة. في هذه الحالة أعد إنشاءها، ثم أنشئ المستخدم من جديد، ودع الوكيل يعيد الإرسال.
 
 ### 10.6 بعد الترقية
-1. افتح «الإعدادات ← التطبيقات» في Windows وتأكد أن إصدار ParkGate هو 1.1.0.
+1. افتح «الإعدادات ← التطبيقات» في Windows وتأكد أن إصدار ParkGate هو 1.2.0.
 2. سجّل دخولًا، ثم سجّل دخول زائر تجريبي وألغه بـ F8.
 3. افتح «الجهات» وحدد أيام دخول كل جهة. كل الجهات تبدأ بكل الأيام.
-4. بعد دقيقة تأكد أن حالة المنتزه في لوحة الويب حديثة، وأن سجل الوكيل في `%ProgramData%\ParkGate\logs` لا يحذّر من مفتاح غير مشفّر.
+4. على كل شباك اجعل الطابعة الحرارية 80 مم هي **الطابعة الافتراضية** في Windows، لأن واصل الدخول يُطبع عليها تلقائيًا. في طابعات Xprinter مثل `XP-80C` يعمل حجما الورق `80(72.1)` و`82(80) x 3276 mm` كلاهما. تعريفها يقصّ الفراغ الأبيض على الجانبين، لذلك يطبع البرنامج نقطتين صغيرتين في طرفي الواصل ليبقى في الوسط (2026-12-02). سجّل دخولًا تجريبيًا وتأكد أن الواصل خرج كاملًا وقُصّ، ثم ألغِ الدخول بـ F8.
+5. سجّل زائرًا تجريبيًا بلا هاتف ومع مدينة، ثم أوقفه من «الزوار».
+6. إذا كانت المزامنة مثبتة: بعد دقيقة تأكد أن حالة المنتزه في لوحة الويب حديثة، وأن سجل الوكيل في `%ProgramData%\ParkGate\logs` لا يحذّر من مفتاح غير مشفّر.
 
 ### 10.7 إذا فشلت الترقية
 1. أوقف خدمة المزامنة، ثم استرجع النسخة الاحتياطية من الخطوة 10.1 في SSMS («Restore Database»).

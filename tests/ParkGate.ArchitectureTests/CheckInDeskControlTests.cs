@@ -25,6 +25,16 @@ public sealed class CheckInDeskControlTests
     }
 
     [Fact]
+    public void CardNumberBox_MaxLength_FitsAScannedEntryCardQr()
+    {
+        // A keyboard-wedge scanner types the whole QR; a shorter box cut it and the desk looked it up as a card number.
+        using var control = TestUi.Create<CheckInDeskControl>();
+
+        GetField<TextBox>(control, "_txtCardNumber").MaxLength
+            .ShouldBeGreaterThanOrEqualTo(ParkGate.Domain.EntryCards.QrTokenFormat.DigitLength);
+    }
+
+    [Fact]
     public void CheckInDeskControl_InitialState_ShouldHaveZonesConfiguredAndRtl()
     {
         using var control = TestUi.Create<CheckInDeskControl>();

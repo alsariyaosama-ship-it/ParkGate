@@ -1,5 +1,6 @@
 using ParkGate.Application.Common;
 using ParkGate.Application.Ports.EntryCards;
+using ParkGate.Domain.EntryCards;
 
 namespace ParkGate.Application.EntryCards;
 
@@ -33,7 +34,8 @@ public sealed class EntryCardIssuer : IEntryCardIssuer
         }
 
         var cardId = QrTokenSigner.NewCardId();
-        string qrText = _signer.Encode(cardId, expiry);
+        // The short QR (ADR-032); the signer still names the issuing key, which a scan checks is trusted.
+        string qrText = ShortCardToken.Encode(cardId);
 
         await _cards.ReplaceActiveCardAsync(beneficiaryId, cardId, _signer.KeyId, expiry, ct);
         return new IssuedEntryCard(beneficiaryId, cardId, expiry, qrText);

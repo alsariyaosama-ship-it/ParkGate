@@ -183,7 +183,7 @@ partial class CheckInDeskControl
         this._txtCardNumber.Font = new System.Drawing.Font("Cairo", 16F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point);
         this._txtCardNumber.Location = new System.Drawing.Point(103, 3);
         this._txtCardNumber.Margin = new System.Windows.Forms.Padding(0);
-        this._txtCardNumber.MaxLength = 50;
+        this._txtCardNumber.MaxLength = 500;
         this._txtCardNumber.Name = "_txtCardNumber";
         this._txtCardNumber.Size = new System.Drawing.Size(385, 36);
         this._txtCardNumber.TabIndex = 1;
