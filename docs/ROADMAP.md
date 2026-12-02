@@ -181,6 +181,30 @@ Design: SPEC BR-33, DATABASE §3.4 (`ReceiptNo`) and §5 (`Entry.PrintEntryRecei
 
 ---
 
+## Phase F11 — the workstation decides the screen (Osama, 2026-12-02) · branch `phase/f11-workstation-roles`
+Design: ADR-034. Branch from `release/1.2.0` (it holds the short QR codes, ADR-032/033). Each task test-first.
+
+**Rules agreed with Osama (2026-12-02):**
+1. Three workstation types: **entry desk** (check-in and gift *issue* only), **games-ticket desk** (gift *redemption* only), **office** (all management, reports, audit log, backup, workstations).
+   On a desk everyone, the Admin included, sees only that desk's screen. Gifts are **never** redeemed at an entry desk: no setting, no role and no override lifts this.
+2. On a desk every supervisor action (override F9, void F8, gift before interval F7, void voucher) asks the supervisor's name and password at that moment, even when a supervisor is the one logged in. A forgotten session on a desk is worth an operator account, nothing more.
+3. Workstation types change only from an office workstation. The first office is the machine where the first admin is created; a lost office is replaced by IT on the server, outside the app.
+4. The office locks after 5 minutes idle (fixed). Creating users, changing a role or password, saving settings and changing a workstation type ask for the user's own password again.
+5. An Admin or Supervisor may log in on a desk to cover for an absent operator: they work as an operator there, under their own name.
+
+- [ ] T11.1 Domain: `WorkstationType` = `EntryDesk` (the existing `Desk` = 1, renamed), `Gate` = 2 kept for F2, `GamesDesk` = 3, `Office` = 4. Check `WorkstationConfiguration` and DATABASE.md §3 for a check constraint on `Type`; a constraint change = migration. Existing rows stay entry desks.
+- [ ] T11.2 Application: `WorkstationPolicy.Allows(WorkstationType, Permission)` (pure, table-driven tests). Entry desk: `CheckIn`, `ViewTodayDeskEntries`, `IssueGift`. Games desk: `RedeemGift`. Office: everything else (management, reports, audit, backup, workstations, card patterns, beneficiaries and QR card issue, full national ID). Unregistered workstation: nothing. `CurrentUserContext.Has` = role has it **and** the workstation allows it, so every service enforces it, not only the menus.
+- [ ] T11.3 Supervisor approval on desks: with T11.2 a desk never grants `OverrideDenial` / `VoidEntry` / `OverrideGiftInterval` / `VoidGift` to the session, so `canApproveSelf` is false and the approval dialog always opens. Check that `AuthorizeSupervisorAsync` judges the **approver's role** (`RolePermissions`), not the workstation-filtered `Has`. Tests for each of the four use cases with a supervisor logged in on a desk.
+- [ ] T11.4 WinForms screens: entry desk opens on the check-in desk; games desk opens on gift redemption and shows only File (change password, log out); office opens on the welcome card with the management and report menus. A gift QR scanned in the entry desk box shows «صرف الهدايا في شباك تذاكر الألعاب فقط» (new `Strings` key), not «غير مسجل». UI tests per type.
+- [ ] T11.5 Workstations screen: office only (follows T11.2); the service also refuses a type change when the current workstation is not an office. Type selector lists the three types. Audit row with old and new type.
+- [ ] T11.6 Bootstrap and recovery: first-run admin creation registers its machine as `Office`. Upgrade of an existing installation (no office yet) and replacing a lost office: an IT step on the server. **Ask Osama first:** a PowerShell script with `sqlcmd` (outside the app, so ADR-025 is not touched) or a `--make-office <machine>` switch of the app run on the server. Never let the app promote itself because no office exists (a forgotten Admin session on a desk would claim it).
+- [ ] T11.7 Office hardening: fixed 5-minute idle lock on an office, whatever `Security.AutoLockMinutes` says (desks keep the setting). Re-authentication: `IAuthService.ConfirmCurrentUserAsync(password)` returns a single-use token (pattern of `SupervisorApprovalStore`); user create / role / reset / deactivate, settings save and the workstation type change require it. One `ConfirmPasswordDialog` in WinForms.
+- [ ] T11.8 Docs and tests: DATABASE.md (types), SPEC §4 roles table and a new BR (approved by Osama with these rules), USER_GUIDE_AR §1 and §7.4, DEPLOYMENT.md (set each machine's type at install; office first), `docs/TEST_PLAN_AR.md` stage 12 rewritten as role × workstation type. Run the integration tests.
+
+**Done when:** on an entry desk nobody can redeem a gift or open any management screen; on a games desk only redemption exists; supervisor actions on a desk always ask for a password; types change only from the office, which locks after 5 minutes and asks the password again before sensitive changes.
+
+---
+
 ## Phase R — Remediation · see `docs/REMEDIATION_PLAN.md`
 
 Source: full code review 2026-11-12. Work R0 → R9 in order, one phase per branch and PR.
