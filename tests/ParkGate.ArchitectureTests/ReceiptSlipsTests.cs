@@ -189,14 +189,14 @@ public sealed class ReceiptSlipsTests
     {
         using var document = ReceiptPrinter.CreateDocument(Receipt(3, Companions(adults: 2)), qr: null);
 
-        // 72 mm until a print reads the printer's own paper width (QueryPageSettings).
+        // 72 mm, the print head: an 80 mm page made the XP-80C cut the right 8 mm.
         document.DefaultPageSettings.PaperSize.Width.ShouldBe(283);
     }
 
     [Theory]
-    [InlineData(283f, 0f, 1f)]        // printer paper "80(72.1)": the column fills the page
-    [InlineData(315f, 16f, 1f)]       // printer paper "82(80)": the column is centered, 4 mm each side
-    [InlineData(0f, 0f, 1f)]          // no width read: the 72 mm page itself
+    [InlineData(283f, 0f, 1f)]        // printable area exactly the 72 mm column
+    [InlineData(315f, 0f, 1f)]        // wider area is not trusted (XP-80C reports 80 mm, prints 72): no shift
+    [InlineData(0f, 0f, 1f)]          // no printable area reported: the 72 mm page itself
     public void PlaceContent_AreaAtLeastTheColumn_CentersWithoutScaling(float area, float offset, float scale)
     {
         var placement = ReceiptPrinter.PlaceContent(area);
