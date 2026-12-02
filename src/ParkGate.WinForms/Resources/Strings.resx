@@ -2060,7 +2060,7 @@
     <value>رقم القسيمة: {0}</value>
   </data>
   <data name="Slip_EntryPersons" xml:space="preserve">
-    <value>عدد الأشخاص: {0}</value>
+    <value>عدد الأشخاص</value>
   </data>
   <data name="Slip_EntryHolderOnly" xml:space="preserve">
     <value>صاحب البطاقة فقط</value>

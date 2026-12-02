@@ -152,6 +152,7 @@ public static class ReceiptPrinter
         SlipTextStyle.Company => AppFont.CreateFont(10F, FontStyle.Bold),
         SlipTextStyle.Park => AppFont.CreateFont(12F, FontStyle.Bold),
         SlipTextStyle.Emphasis => AppFont.CreateFont(10F, FontStyle.Bold),
+        SlipTextStyle.TotalLabel => AppFont.CreateFont(14F, FontStyle.Bold),
         SlipTextStyle.Total => AppFont.CreateFont(26F, FontStyle.Bold),
         SlipTextStyle.Small => AppFont.CreateFont(9F, FontStyle.Regular),
         _ => AppFont.CreateFont(10F, FontStyle.Regular),

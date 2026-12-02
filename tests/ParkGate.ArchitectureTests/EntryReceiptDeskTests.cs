@@ -69,7 +69,8 @@ public sealed class EntryReceiptDeskTests
         await desk.RecordEntryAsync();
 
         var texts = printer.Slips.ShouldHaveSingleItem().Items.OfType<SlipText>().Select(t => t.Text).ToList();
-        texts.ShouldContain("عدد الأشخاص: 3");
+        texts.ShouldContain("عدد الأشخاص");
+        texts.ShouldContain("3");
         texts.ShouldContain("صاحب البطاقة + مرافقان");
         texts.ShouldContain("المرافقون: بالغ 1 · طفل 1 · رضيع 1");
         texts.ShouldContain("22/11/2026  03:05 م");
@@ -88,7 +89,8 @@ public sealed class EntryReceiptDeskTests
         await desk.OverrideEntryAsync();
 
         var texts = printer.Slips.ShouldHaveSingleItem().Items.OfType<SlipText>().Select(t => t.Text).ToList();
-        texts.ShouldContain("عدد الأشخاص: 3");
+        texts.ShouldContain("عدد الأشخاص");
+        texts.ShouldContain("3");
         texts.ShouldContain("شباك 1   واصل رقم 57");
     }
 

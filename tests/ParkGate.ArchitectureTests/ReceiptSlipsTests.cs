@@ -96,7 +96,8 @@ public sealed class ReceiptSlipsTests
             Strings.Slip_CompanyName,
             Strings.Slip_ParkName,
             "صندوق التضامن الاجتماعي",
-            "عدد الأشخاص: 3",
+            "عدد الأشخاص",
+            "3",
             "صاحب البطاقة + مرافقان",
             "المرافقون: بالغ 1 · طفل 1 · رضيع 1",
             "22/11/2026  03:05 م",
@@ -109,7 +110,8 @@ public sealed class ReceiptSlipsTests
     {
         var slip = Receipt(3, Companions(adults: 2));
 
-        slip.Items.OfType<SlipText>().Single(t => t.Text.StartsWith("عدد الأشخاص")).Style.ShouldBe(SlipTextStyle.Total);
+        slip.Items.OfType<SlipText>().Single(t => t.Text == "عدد الأشخاص").Style.ShouldBe(SlipTextStyle.TotalLabel);
+        slip.Items.OfType<SlipText>().Single(t => t.Text == "3").Style.ShouldBe(SlipTextStyle.Total);
         slip.Items.OfType<SlipText>().Single(t => t.Text == "شباك 1   واصل رقم 57").Style.ShouldBe(SlipTextStyle.Small);
         slip.Items.ShouldNotContain(i => i is SlipQr);
     }
@@ -125,8 +127,9 @@ public sealed class ReceiptSlipsTests
     {
         var slip = Receipt(1 + countedCompanions, Companions(adults: countedCompanions));
 
-        Texts(slip)[3].ShouldBe($"عدد الأشخاص: {1 + countedCompanions}");
-        Texts(slip)[4].ShouldBe(expected);
+        Texts(slip)[3].ShouldBe("عدد الأشخاص");
+        Texts(slip)[4].ShouldBe($"{1 + countedCompanions}");
+        Texts(slip)[5].ShouldBe(expected);
     }
 
     [Fact]
@@ -139,7 +142,8 @@ public sealed class ReceiptSlipsTests
             Strings.Slip_CompanyName,
             Strings.Slip_ParkName,
             "صندوق التضامن الاجتماعي",
-            "عدد الأشخاص: 1",
+            "عدد الأشخاص",
+            "1",
             "صاحب البطاقة فقط",
             "22/11/2026  03:05 م",
             "شباك 1   واصل رقم 57",
@@ -151,9 +155,10 @@ public sealed class ReceiptSlipsTests
     {
         var slip = Receipt(1, Companions(infants: 2));
 
-        Texts(slip)[3].ShouldBe("عدد الأشخاص: 1");
-        Texts(slip)[4].ShouldBe("صاحب البطاقة فقط");
-        Texts(slip)[5].ShouldBe("المرافقون: رضيع 2");
+        Texts(slip)[3].ShouldBe("عدد الأشخاص");
+        Texts(slip)[4].ShouldBe("1");
+        Texts(slip)[5].ShouldBe("صاحب البطاقة فقط");
+        Texts(slip)[6].ShouldBe("المرافقون: رضيع 2");
     }
 
     [Fact]

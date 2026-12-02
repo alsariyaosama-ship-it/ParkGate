@@ -10,7 +10,9 @@ public enum SlipTextStyle
     Company,
     Park,
     Emphasis,
-    /// <summary>The person total of the entry receipt: the largest text on any slip.</summary>
+    /// <summary>The «عدد الأشخاص» label above the total, smaller than the number so the number reads first.</summary>
+    TotalLabel,
+    /// <summary>The person total of the entry receipt, the number alone: the largest text on any slip.</summary>
     Total,
     Body,
     Small,
@@ -68,7 +70,8 @@ public static class ReceiptSlips
     {
         var items = new List<SlipItem>(Header(organizationName, withQr: false))
         {
-            new SlipText(string.Format(CultureInfo.InvariantCulture, Strings.Slip_EntryPersons, countedPersons), SlipTextStyle.Total),
+            new SlipText(Strings.Slip_EntryPersons, SlipTextStyle.TotalLabel),
+            new SlipText(countedPersons.ToString(CultureInfo.InvariantCulture), SlipTextStyle.Total),
             new SlipText(PersonsLine(countedPersons - 1), SlipTextStyle.Body),
         };
 
