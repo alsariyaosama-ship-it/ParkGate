@@ -58,6 +58,7 @@ public static class DependencyInjection
         // 4. EntryCards services
         services.AddSingleton<ParkClock>();
         services.AddSingleton<SupervisorApprovalStore>();
+        services.AddSingleton<PasswordConfirmationStore>();
         services.AddTransient<ICardScanService, CardScanService>();
         services.AddTransient<IEntryCardIssuer, EntryCardIssuer>();
 

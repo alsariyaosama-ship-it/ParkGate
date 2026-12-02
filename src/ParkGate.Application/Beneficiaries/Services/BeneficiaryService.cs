@@ -93,7 +93,7 @@ public sealed class BeneficiaryService : IBeneficiaryService
         Guid id,
         CancellationToken cancellationToken = default)
     {
-        if (!_currentUser.Has(Permission.CheckIn))
+        if (!CanReadVisitors())
         {
             return Errors.General.Forbidden;
         }
@@ -358,7 +358,7 @@ public sealed class BeneficiaryService : IBeneficiaryService
         int maxResults = 50,
         CancellationToken cancellationToken = default)
     {
-        if (!_currentUser.HasAny(Permission.CheckIn, Permission.EditBeneficiary, Permission.ChangeBeneficiaryStatus))
+        if (!CanReadVisitors())
         {
             return Errors.General.Forbidden;
         }
@@ -383,7 +383,7 @@ public sealed class BeneficiaryService : IBeneficiaryService
         int maxResults = 100,
         CancellationToken cancellationToken = default)
     {
-        if (!_currentUser.Has(Permission.CheckIn))
+        if (!CanReadVisitors())
         {
             return Errors.General.Forbidden;
         }
@@ -542,4 +542,8 @@ public sealed class BeneficiaryService : IBeneficiaryService
             .Select(c => new CompanionCountDto(c.AgeCategoryId, string.Empty, c.Count))
             .ToList();
     }
+
+    // The entry desk reads a visitor to check them in (CheckIn); the office reads them to manage them (ADR-034).
+    private bool CanReadVisitors() =>
+        _currentUser.HasAny(Permission.CheckIn, Permission.EditBeneficiary, Permission.ChangeBeneficiaryStatus);
 }

@@ -10,11 +10,11 @@ public sealed class WorkstationTests
     [Fact]
     public void Constructor_ValidInputs_InitializesCorrectly()
     {
-        var ws = new Workstation("  DESK-01  ", "الشباك الأول", WorkstationType.Desk);
+        var ws = new Workstation("  DESK-01  ", "الشباك الأول", WorkstationType.EntryDesk);
 
         ws.MachineName.ShouldBe("DESK-01");
         ws.DisplayName.ShouldBe("الشباك الأول");
-        ws.Type.ShouldBe(WorkstationType.Desk);
+        ws.Type.ShouldBe(WorkstationType.EntryDesk);
         ws.IsActive.ShouldBeTrue();
         ws.LastSeenUtc.ShouldBeNull();
     }

@@ -161,11 +161,14 @@ public sealed class SupervisorAuthDialogTests
     public void SupervisorAuthDialog_WithoutAuthService_CannotBeCreated()
     {
         // R3.2: the old fallback approved as user 1 when no service was injected; R7.9 makes the service required.
-        Should.Throw<ArgumentNullException>(() => new SupervisorAuthDialog(null!, NSubstitute.Substitute.For<ParkGate.Application.Security.ICurrentUser>()));
+        Should.Throw<ArgumentNullException>(() => new SupervisorAuthDialog(null!));
     }
 
     private sealed class TestAuthService : IAuthService
     {
+        public Task<Result<string>> ConfirmCurrentUserAsync(string password, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Result<string>.Failure(new Error("Fake.NotImplemented")));
+
         public int ValidateCredentialsCallCount { get; private set; }
         public Result<SupervisorApprovalDto> ApproveResult { get; set; } =
             Result<SupervisorApprovalDto>.Success(new SupervisorApprovalDto("token-1", 1, "Admin"));

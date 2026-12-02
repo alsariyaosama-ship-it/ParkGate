@@ -42,7 +42,7 @@ public sealed class AuditLoggingTests
     private readonly List<AgeCategory> _categories = [];
     private readonly FakeAppSettingRepository _settings = new();
     private readonly FakePasswordHasher _passwordHasher = new();
-    private readonly CurrentUserContext _currentUser = new();
+    private readonly CurrentUserContext _currentUser = TestSessions.OnOffice();
     private readonly CurrentWorkstationContext _currentWorkstation = new("GATE-01");
     private readonly SupervisorApprovalStore _approvals = new();
     private readonly FakeUnitOfWorkFactory _uowFactory;
@@ -57,7 +57,7 @@ public sealed class AuditLoggingTests
         typeof(Organization).GetProperty(nameof(Organization.Id))!.SetValue(org, 1);
         _organizations.Add(org);
 
-        var ws = new Workstation("GATE-01", "Gate Desk 1", WorkstationType.Desk, isActive: true);
+        var ws = new Workstation("GATE-01", "Gate Desk 1", WorkstationType.EntryDesk, isActive: true);
         typeof(Workstation).GetProperty(nameof(Workstation.Id))!.SetValue(ws, 1);
         _workstations.Add(ws);
 
@@ -88,7 +88,7 @@ public sealed class AuditLoggingTests
             _currentWorkstation,
             new FirstRunAdminRequestValidator(),
             new LoginRequestValidator(),
-            new ChangePasswordRequestValidator(), new SupervisorApprovalStore());
+            new ChangePasswordRequestValidator(), new SupervisorApprovalStore(), new PasswordConfirmationStore());
 
         // Login success audit
         var loginResult = await authService.LoginAsync(new LoginRequest("admin", "AdminPass123"));
@@ -118,7 +118,8 @@ public sealed class AuditLoggingTests
             new UpdateBeneficiaryRequestValidator(),
             new ChangeBeneficiaryStatusRequestValidator());
 
-        // Register holder
+        // Register holder: a new visitor is registered at the entry desk (ADR-034)
+        _currentUser.MoveTo(WorkstationType.EntryDesk);
         var reg = await benService.RegisterAsync(new RegisterBeneficiaryRequest(
             OrganizationId: 1,
             CardNumber: "12345",
@@ -131,7 +132,8 @@ public sealed class AuditLoggingTests
         reg.IsSuccess.ShouldBeTrue();
         _uowFactory.CurrentUow.AuditRowsAtLastSave.ShouldContain(w => w.Action == "BeneficiaryRegistered" && w.EntityName == nameof(Beneficiary));
 
-        // Update holder
+        // Update holder: visitors are managed from the office
+        _currentUser.MoveTo(WorkstationType.Office);
         var update = await benService.UpdateAsync(new UpdateBeneficiaryRequest(
             Id: reg.Value.Id,
             OrganizationId: 1,
@@ -163,6 +165,7 @@ public sealed class AuditLoggingTests
         react.IsSuccess.ShouldBeTrue();
 
         // Check-in granted
+        _currentUser.MoveTo(WorkstationType.EntryDesk);
         var checkInService = new CheckInService(
             _uowFactory,
             new RollingWindowEligibilityPolicy(),
@@ -194,7 +197,8 @@ public sealed class AuditLoggingTests
         // Void entry
         var voidRes = await checkInService.VoidEntryAsync(new VoidEntryRequest(
             AttemptId: entry.Value.AttemptId,
-            Reason: "خطأ في تسجيل عدد المرافقين"));
+            Reason: "خطأ في تسجيل عدد المرافقين"),
+            approvalToken: _approvals.Issue(1, _currentWorkstation.WorkstationId));
 
         voidRes.IsSuccess.ShouldBeTrue();
         _uowFactory.CurrentUow.AuditRowsAtLastSave.ShouldContain(w => w.Action == "EntryVoided" && w.EntityName == nameof(EntryAttempt));
@@ -209,7 +213,7 @@ public sealed class AuditLoggingTests
             _uowFactory,
             _currentUser,
             _currentWorkstation,
-            new UpdateSettingsRequestValidator());
+            new UpdateSettingsRequestValidator(), TestSessions.Confirmations);
 
         var settings = await settingsService.GetSettingsAsync();
         var setRes = await settingsService.UpdateSettingsAsync(new UpdateSettingsRequest(
@@ -222,7 +226,7 @@ public sealed class AuditLoggingTests
             settings.LockoutMinutes,
             settings.AutoLockMinutes,
             "حديقة طرابلس",
-            settings.TimeZoneId));
+            settings.TimeZoneId), TestSessions.Confirm(_currentUser, _currentWorkstation));
 
         setRes.IsSuccess.ShouldBeTrue();
         _uowFactory.CurrentUow.AuditRowsAtLastSave.ShouldContain(w => w.Action == "SettingsUpdated");
@@ -282,41 +286,43 @@ public sealed class AuditLoggingTests
             _passwordHasher,
             _currentUser,
             _currentWorkstation,
-            new CreateUserRequestValidator());
+            new CreateUserRequestValidator(), TestSessions.Confirmations);
 
-        var u = await userService.CreateAsync(new CreateUserRequest("supervisor1", "Supervisor One", "SuperPass99", UserRole.Supervisor));
+        var u = await userService.CreateAsync(new CreateUserRequest("supervisor1", "Supervisor One", "SuperPass99", UserRole.Supervisor), TestSessions.Confirm(_currentUser, _currentWorkstation));
         u.IsSuccess.ShouldBeTrue();
         _uowFactory.CurrentUow.AuditRowsAtLastSave.ShouldContain(w => w.Action == "UserCreated");
 
-        var uRole = await userService.UpdateRoleAsync(u.Value.Id, UserRole.Operator);
+        var uRole = await userService.UpdateRoleAsync(u.Value.Id, UserRole.Operator, TestSessions.Confirm(_currentUser, _currentWorkstation));
         uRole.IsSuccess.ShouldBeTrue();
         _uowFactory.CurrentUow.AuditRowsAtLastSave.ShouldContain(w => w.Action == "UserRoleChanged");
 
-        var uReset = await userService.ResetPasswordAsync(u.Value.Id, "NewTempPass8");
+        var uReset = await userService.ResetPasswordAsync(u.Value.Id, "NewTempPass8", TestSessions.Confirm(_currentUser, _currentWorkstation));
         uReset.IsSuccess.ShouldBeTrue();
         _uowFactory.CurrentUow.AuditRowsAtLastSave.ShouldContain(w => w.Action == "UserPasswordReset");
 
-        var uDeact = await userService.DeactivateAsync(u.Value.Id);
+        var uDeact = await userService.DeactivateAsync(u.Value.Id, TestSessions.Confirm(_currentUser, _currentWorkstation));
         uDeact.IsSuccess.ShouldBeTrue();
         _uowFactory.CurrentUow.AuditRowsAtLastSave.ShouldContain(w => w.Action == "UserDeactivated");
 
-        var uReact = await userService.ReactivateAsync(u.Value.Id);
+        var uReact = await userService.ReactivateAsync(u.Value.Id, TestSessions.Confirm(_currentUser, _currentWorkstation));
         uReact.IsSuccess.ShouldBeTrue();
         _uowFactory.CurrentUow.AuditRowsAtLastSave.ShouldContain(w => w.Action == "UserReactivated");
 
         // Workstation audit
+        // ADR-034: workstation types change only from an office.
+        _currentWorkstation.SetWorkstation(1, "GATE-01", "Gate Desk 1", WorkstationType.Office);
         var wsService = new WorkstationService(
             _uowFactory,
             _currentUser,
             _currentWorkstation,
-            new UpdateWorkstationRequestValidator());
+            new UpdateWorkstationRequestValidator(), TestSessions.Confirmations);
 
-        var wsUpd = await wsService.UpdateAsync(new UpdateWorkstationRequest(1, "Gate Desk 1 Renovated", WorkstationType.Desk));
+        var wsUpd = await wsService.UpdateAsync(new UpdateWorkstationRequest(1, "Gate Desk 1 Renovated", WorkstationType.EntryDesk));
         wsUpd.IsSuccess.ShouldBeTrue();
         _uowFactory.CurrentUow.AuditRowsAtLastSave.ShouldContain(w => w.Action == "WorkstationUpdated");
 
         // Deactivate another workstation
-        var ws2 = new Workstation("GATE-02", "Gate 2", WorkstationType.Desk, isActive: true);
+        var ws2 = new Workstation("GATE-02", "Gate 2", WorkstationType.EntryDesk, isActive: true);
         typeof(Workstation).GetProperty(nameof(Workstation.Id))!.SetValue(ws2, 2);
         _workstations.Add(ws2);
 

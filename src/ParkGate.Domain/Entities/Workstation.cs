@@ -22,7 +22,7 @@ public sealed class Workstation
     public Workstation(
         string machineName,
         string displayName,
-        WorkstationType type = WorkstationType.Desk,
+        WorkstationType type = WorkstationType.EntryDesk,
         bool isActive = true)
     {
         ValidateMachineName(machineName);

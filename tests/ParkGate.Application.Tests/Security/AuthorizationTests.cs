@@ -70,7 +70,7 @@ public sealed class AuthorizationTests
     [Fact]
     public void CurrentUserContext_WhenUnauthenticated_ShouldHaveNoPermissions()
     {
-        var context = new CurrentUserContext();
+        var context = new CurrentUserContext(new CurrentWorkstationContext("PC-01"));
 
         context.IsAuthenticated.ShouldBeFalse();
         context.UserId.ShouldBeNull();
@@ -84,7 +84,9 @@ public sealed class AuthorizationTests
     [Fact]
     public void CurrentUserContext_WhenSet_ShouldReflectUserAndPermissions()
     {
-        var context = new CurrentUserContext();
+        var office = new CurrentWorkstationContext("PC-01");
+        office.SetWorkstation(1, "PC-01", "Office", WorkstationType.Office);
+        var context = new CurrentUserContext(office);
         var user = new User("ahmed", "Ahmed Ali", "hashed", UserRole.Supervisor);
 
         context.SetUser(user);
@@ -112,10 +114,10 @@ public sealed class AuthorizationTests
         context.IsRegistered.ShouldBeFalse();
         context.WorkstationId.ShouldBeNull();
 
-        var workstation = new Workstation("gate-pc-01", "Gate Desk 1", WorkstationType.Desk);
+        var workstation = new Workstation("gate-pc-01", "Gate Desk 1", WorkstationType.EntryDesk);
         context.SetWorkstation(workstation);
 
         context.DisplayName.ShouldBe("Gate Desk 1");
-        context.Type.ShouldBe(WorkstationType.Desk);
+        context.Type.ShouldBe(WorkstationType.EntryDesk);
     }
 }

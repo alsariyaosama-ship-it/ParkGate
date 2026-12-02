@@ -22,7 +22,7 @@ public sealed class NationalIdMaskingTests
     private const string MaskedId = "********3456";
 
     private readonly List<Beneficiary> _beneficiaries = [];
-    private readonly CurrentUserContext _user = new();
+    private readonly CurrentUserContext _user = TestSessions.OnEntryDesk();
     private readonly FakeUnitOfWorkFactory _uowFactory;
     private readonly BeneficiaryService _sut;
     private readonly Beneficiary _holder;
@@ -48,16 +48,30 @@ public sealed class NationalIdMaskingTests
     }
 
     [Theory]
-    [InlineData(UserRole.Operator, MaskedId)]
-    [InlineData(UserRole.Supervisor, FullId)]
-    [InlineData(UserRole.Admin, FullId)]
-    public async Task LookupByCardNumberAsync_ShowsTheFullIdOnlyToSupervisorsAndAdmins(UserRole role, string expected)
+    [InlineData(UserRole.Operator)]
+    [InlineData(UserRole.Supervisor)]
+    [InlineData(UserRole.Admin)]
+    public async Task LookupByCardNumberAsync_OnAnEntryDesk_MasksTheIdForEveryRole(UserRole role)
     {
+        // ADR-034 rule 5: a supervisor or admin covering a desk works there as an operator.
         _user.SetUser(1, "user", "User", role);
 
         var result = await _sut.LookupByCardNumberAsync("CARD-NID");
 
-        result.Value.Matches.Single().Beneficiary.NationalId.ShouldBe(expected);
+        result.Value.Matches.Single().Beneficiary.NationalId.ShouldBe(MaskedId);
+    }
+
+    [Theory]
+    [InlineData(UserRole.Supervisor)]
+    [InlineData(UserRole.Admin)]
+    public async Task GetByIdAsync_AtTheOffice_ShowsTheFullIdToSupervisorsAndAdmins(UserRole role)
+    {
+        _user.MoveTo(WorkstationType.Office);
+        _user.SetUser(1, "user", "User", role);
+
+        var result = await _sut.GetByIdAsync(_holder.Id);
+
+        result.Value.Beneficiary.NationalId.ShouldBe(FullId);
     }
 
     [Fact]

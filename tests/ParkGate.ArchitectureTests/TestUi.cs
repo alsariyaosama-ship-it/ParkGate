@@ -6,6 +6,7 @@ using ParkGate.Application.Cities.DTOs;
 using ParkGate.Application.Cities.Services;
 using ParkGate.Application.Common;
 using ParkGate.WinForms.Printing;
+using ParkGate.WinForms.Services;
 
 namespace ParkGate.ArchitectureTests;
 
@@ -72,6 +73,11 @@ internal static class TestUi
             return new FakeEntryReceiptPrinter();
         }
 
+        if (type == typeof(IPasswordConfirmer))
+        {
+            return new FakePasswordConfirmer();
+        }
+
         return Substitute.For([type], []);
     }
 }
@@ -96,6 +102,22 @@ internal sealed class FakeCityService : ICityService
 
     public Task<Result<IReadOnlyList<CityDto>>> GetActiveAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult(Result<IReadOnlyList<CityDto>>.Success(_cities));
+}
+
+/// <summary>T11.7 default for <see cref="IPasswordConfirmer"/>: the user always confirms, with a known token.</summary>
+internal sealed class FakePasswordConfirmer : IPasswordConfirmer
+{
+    public const string Token = "confirmed-token";
+
+    public string? Answer { get; set; } = Token;
+
+    public int Calls { get; private set; }
+
+    public string? Confirm(System.Windows.Forms.IWin32Window owner)
+    {
+        Calls++;
+        return Answer;
+    }
 }
 
 /// <summary>BR-33 default for <see cref="IEntryReceiptPrinter"/>: records the slips, answers synchronously, prints nothing.</summary>

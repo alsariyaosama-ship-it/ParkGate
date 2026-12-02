@@ -128,7 +128,7 @@ internal sealed class ServiceHarness : IDisposable
 
         public Task<AppSettingsModel> GetSettingsAsync(CancellationToken cancellationToken = default) => Task.FromResult(Current);
 
-        public Task<Result> UpdateSettingsAsync(UpdateSettingsRequest request, CancellationToken cancellationToken = default) =>
+        public Task<Result> UpdateSettingsAsync(UpdateSettingsRequest request, string? confirmationToken = null, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
         public void InvalidateCache()

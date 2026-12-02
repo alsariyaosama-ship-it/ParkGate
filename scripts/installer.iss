@@ -69,6 +69,8 @@ Source: "..\scripts\backup.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
 ; Server scripts, run by hand as Administrator (DEPLOYMENT.md §4 and §10): Update-Database.ps1 first, then Setup-ProductionDatabase.ps1
 Source: "..\scripts\Update-Database.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion; Check: IsServerMode
 Source: "..\scripts\Setup-ProductionDatabase.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion; Check: IsServerMode
+; ADR-034: makes one machine the office; run in SSMS by IT (DEPLOYMENT.md)
+Source: "..\scripts\Set-OfficeWorkstation.sql"; DestDir: "{app}\scripts"; Flags: ignoreversion; Check: IsServerMode
 ; Database migration bundle (server mode only). The installer does not run it; Update-Database.ps1 does (2026-12-01).
 Source: "..\dist\database\ParkGate.Migrations.exe"; DestDir: "{app}\database"; Flags: ignoreversion; Check: IsServerMode
 ; Sync Agent and its service scripts (server mode only). The service is installed by hand after set-cloud-key (DEPLOYMENT.md §8).

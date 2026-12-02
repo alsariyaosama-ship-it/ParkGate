@@ -26,7 +26,7 @@ DenialReason      : 1 CooldownActive, 2 HolderSuspended, 3 HolderBlocked,
                     (group size over the limit is a validation error, not a denial)
 EntryChannel      : 1 Desk, 2 QrDesk (F1), 3 Gate (F2)
 UserRole          : 1 Operator, 2 Supervisor, 3 Admin
-WorkstationType   : 1 Desk, 2 Gate (F2)
+WorkstationType   : 1 EntryDesk, 2 Gate (F2), 3 GamesDesk, 4 Office (F11, ADR-034)
 GiftVoucherStatus : 1 Issued, 2 Redeemed, 3 Voided
 GiftDenialReason  : 1 OrganizationInactive, 2 GiftsNotEnabled, 3 HolderBlocked,
                     4 HolderSuspended, 5 IntervalNotElapsed, 6 NoEntryToday (BR-30),
@@ -142,7 +142,7 @@ Indexes: `IX_EntryAttempts_Beneficiary_Time (BeneficiaryId, AttemptedAtUtc DESC)
 | Id | int IDENTITY PK | |
 | MachineName | nvarchar(64) NOT NULL | Unique |
 | DisplayName | nvarchar(100) NOT NULL | e.g. «الشباك 1» |
-| Type | tinyint NOT NULL | `WorkstationType` |
+| Type | tinyint NOT NULL | `WorkstationType`: 1 entry desk, 3 games-ticket desk, 4 office (ADR-034); new machines register as 1, the first-run admin's machine as 4 |
 | IsActive | bit NOT NULL | |
 | LastSeenUtc | datetime2(3) NULL | |
 

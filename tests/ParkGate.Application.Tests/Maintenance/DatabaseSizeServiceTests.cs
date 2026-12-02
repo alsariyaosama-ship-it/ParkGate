@@ -1,3 +1,4 @@
+using ParkGate.Application.Tests.Common;
 using ParkGate.Application.Common;
 using ParkGate.Application.Maintenance.Services;
 using ParkGate.Application.Ports.Persistence;
@@ -13,7 +14,7 @@ public sealed class DatabaseSizeServiceTests
     private const long OneGiB = 1024L * 1024 * 1024;
 
     private readonly StubSizeQueries _queries = new();
-    private readonly CurrentUserContext _user = new();
+    private readonly CurrentUserContext _user = TestSessions.OnOffice();
 
     private DatabaseSizeService CreateSut() => new(_queries, _user);
 

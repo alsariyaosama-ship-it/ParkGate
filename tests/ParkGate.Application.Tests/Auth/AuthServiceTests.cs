@@ -15,14 +15,15 @@ public sealed class AuthServiceTests
     private readonly List<Workstation> _workstations = [];
     private readonly FakeAppSettingRepository _settings = new();
     private readonly FakePasswordHasher _passwordHasher = new();
-    private readonly CurrentUserContext _currentUserSession = new();
     private readonly CurrentWorkstationContext _workstationSession = new("GATE-01");
+    private readonly CurrentUserContext _currentUserSession;
     private readonly FakeUnitOfWorkFactory _uowFactory;
 
     private readonly AuthService _sut;
 
     public AuthServiceTests()
     {
+        _currentUserSession = new CurrentUserContext(_workstationSession);
         _uowFactory = new FakeUnitOfWorkFactory(_users, _workstations, _settings);
 
         _sut = new AuthService(
@@ -32,7 +33,7 @@ public sealed class AuthServiceTests
             _workstationSession,
             new FirstRunAdminRequestValidator(),
             new LoginRequestValidator(),
-            new ChangePasswordRequestValidator(), new SupervisorApprovalStore());
+            new ChangePasswordRequestValidator(), new SupervisorApprovalStore(), new PasswordConfirmationStore());
     }
 
     [Fact]
@@ -211,5 +212,82 @@ public sealed class AuthServiceTests
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe(Errors.Auth.InvalidCredentials.Code);
+    }
+
+    [Fact]
+    public async Task AuthorizeSupervisorAsync_OnAnEntryDesk_JudgesTheApproversRoleNotTheDesk()
+    {
+        // T11.3: a desk filters the session's permissions, never the approver's role.
+        var desk = new Workstation("GATE-01", "Desk", WorkstationType.EntryDesk);
+        typeof(Workstation).GetProperty(nameof(Workstation.Id))!.SetValue(desk, 7);
+        _workstationSession.SetWorkstation(desk);
+        var op = new User("op", "Operator", _passwordHasher.HashPassword("oppass"), UserRole.Operator);
+        var sup = new User("sup", "Supervisor", _passwordHasher.HashPassword("suppass"), UserRole.Supervisor);
+        _users.AddRange([op, sup]);
+        _currentUserSession.SetUser(sup);
+        _currentUserSession.Has(Permission.OverrideDenial).ShouldBeFalse();
+
+        var approval = await _sut.AuthorizeSupervisorAsync("sup", "suppass");
+        var refused = await _sut.AuthorizeSupervisorAsync("op", "oppass");
+
+        approval.IsSuccess.ShouldBeTrue();
+        approval.Value.Token.ShouldNotBeNullOrWhiteSpace();
+        refused.Error.Code.ShouldBe(Errors.Auth.SupervisorRequired.Code);
+    }
+
+    // ── T11.6: the first office is the machine where the first admin is created (ADR-034 rule 3) ──
+
+    [Fact]
+    public async Task CompleteFirstRunAsync_PromotesThisMachineToTheOffice()
+    {
+        var registered = new Workstation("GATE-01", "GATE-01", WorkstationType.EntryDesk);
+        typeof(Workstation).GetProperty(nameof(Workstation.Id))!.SetValue(registered, 3);
+        _workstations.Add(registered);
+        _workstationSession.SetWorkstation(registered);
+
+        var result = await _sut.CompleteFirstRunAsync(new FirstRunAdminRequest("admin", "Admin User", "StrongPass123", "StrongPass123"));
+
+        result.IsSuccess.ShouldBeTrue();
+        registered.Type.ShouldBe(WorkstationType.Office);
+        _workstationSession.Type.ShouldBe(WorkstationType.Office);
+        var audit = _uowFactory.CurrentUow.AuditLogRows.Single(w => w.Action == "FirstRunAdminCreated");
+        audit.WorkstationId.ShouldBe(3);
+        audit.DetailsJson!.ShouldContain("GATE-01");
+    }
+
+    [Fact]
+    public async Task CompleteFirstRunAsync_MachineNotYetRegistered_RegistersItAsTheOffice()
+    {
+        var result = await _sut.CompleteFirstRunAsync(new FirstRunAdminRequest("admin", "Admin User", "StrongPass123", "StrongPass123"));
+
+        result.IsSuccess.ShouldBeTrue();
+        _workstations.Single().MachineName.ShouldBe("GATE-01");
+        _workstations.Single().Type.ShouldBe(WorkstationType.Office);
+        _workstationSession.Type.ShouldBe(WorkstationType.Office);
+    }
+
+    [Fact]
+    public async Task CompleteFirstRunAsync_WhenAlreadyCompleted_PromotesNothing()
+    {
+        _users.Add(new User("admin", "Admin User", "hash", UserRole.Admin));
+        var registered = new Workstation("GATE-01", "GATE-01", WorkstationType.EntryDesk);
+        _workstations.Add(registered);
+
+        await _sut.CompleteFirstRunAsync(new FirstRunAdminRequest("other", "Other", "StrongPass123", "StrongPass123"));
+
+        registered.Type.ShouldBe(WorkstationType.EntryDesk);
+    }
+
+    [Fact]
+    public async Task LoginAsync_NewMachine_IsRegisteredAsAnEntryDeskNeverAnOffice()
+    {
+        // A machine never promotes itself because no office exists (ADR-034 rule 3); IT does that on the server.
+        var admin = new User("admin", "Admin", _passwordHasher.HashPassword("StrongPass123"), UserRole.Admin);
+        _users.Add(admin);
+
+        var result = await _sut.LoginAsync(new LoginRequest("admin", "StrongPass123", "NEW-PC"));
+
+        result.IsSuccess.ShouldBeTrue();
+        _workstations.Single(w => w.MachineName == "NEW-PC").Type.ShouldBe(WorkstationType.EntryDesk);
     }
 }

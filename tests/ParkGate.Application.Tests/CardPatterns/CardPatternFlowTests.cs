@@ -17,7 +17,7 @@ namespace ParkGate.Application.Tests.CardPatterns;
 public sealed class CardPatternFlowTests
 {
     private readonly List<Beneficiary> _beneficiaries = [];
-    private readonly CurrentUserContext _currentUser = new();
+    private readonly CurrentUserContext _currentUser = TestSessions.OnEntryDesk();
     private readonly FakeUnitOfWorkFactory _uowFactory;
     private readonly BeneficiaryService _beneficiaries_;
     private readonly CardPatternService _patterns;
@@ -34,7 +34,7 @@ public sealed class CardPatternFlowTests
         typeof(User).GetProperty(nameof(User.Id))!.SetValue(_operator, 1);
         _admin = new User("admin", "المدير", "hash", UserRole.Admin);
         typeof(User).GetProperty(nameof(User.Id))!.SetValue(_admin, 2);
-        var desk = new Workstation("DESK-01", "الشباك 1", WorkstationType.Desk);
+        var desk = new Workstation("DESK-01", "الشباك 1", WorkstationType.EntryDesk);
         typeof(Workstation).GetProperty(nameof(Workstation.Id))!.SetValue(desk, 1);
         var currentDesk = new CurrentWorkstationContext("DESK-01");
         currentDesk.SetWorkstation(desk);
@@ -45,6 +45,7 @@ public sealed class CardPatternFlowTests
             _uowFactory, new RollingWindowEligibilityPolicy(), _currentUser, currentDesk,
             new RegisterBeneficiaryRequestValidator(), new UpdateBeneficiaryRequestValidator(), new ChangeBeneficiaryStatusRequestValidator());
         _patterns = new CardPatternService(_uowFactory, _currentUser, currentDesk);
+        _currentUser.MoveTo(WorkstationType.EntryDesk);
         _currentUser.SetUser(_operator);
     }
 
@@ -131,6 +132,7 @@ public sealed class CardPatternFlowTests
         }
 
         var series = Patterns.Single(p => p.Source == CardPatternSource.NewSeries);
+        _currentUser.MoveTo(WorkstationType.Office); // the admin works at the office (ADR-034)
         _currentUser.SetUser(_admin);
 
         var closed = await _patterns.ApprovePatternAsync(series.Id);
@@ -141,6 +143,7 @@ public sealed class CardPatternFlowTests
         Alerts.ShouldAllBe(a => a.Status == CardPatternAlertStatus.Reviewed);
         _uowFactory.CurrentUow.AuditLogRows.ShouldContain(a => a.Action == "CardPattern.Approved");
 
+        _currentUser.MoveTo(WorkstationType.EntryDesk);
         _currentUser.SetUser(_operator);
         (await RegisterAsync("AB-0007")).HasOpenCardAlert.ShouldBeFalse();
     }
@@ -149,8 +152,10 @@ public sealed class CardPatternFlowTests
     public async Task RejectPattern_KeepsAlerting()
     {
         await RegisterManyAsync("10", 10);
+        _currentUser.MoveTo(WorkstationType.Office); // the admin works at the office (ADR-034)
         _currentUser.SetUser(_admin);
         (await _patterns.RejectPatternAsync(Patterns.Single().Id)).IsSuccess.ShouldBeTrue();
+        _currentUser.MoveTo(WorkstationType.EntryDesk);
         _currentUser.SetUser(_operator);
 
         (await RegisterAsync("109999")).HasOpenCardAlert.ShouldBeTrue();
@@ -160,6 +165,7 @@ public sealed class CardPatternFlowTests
     public async Task ApprovePattern_Twice_SaysItWasDecided()
     {
         await RegisterManyAsync("10", 10);
+        _currentUser.MoveTo(WorkstationType.Office); // the admin works at the office (ADR-034)
         _currentUser.SetUser(_admin);
         await _patterns.ApprovePatternAsync(Patterns.Single().Id);
 
@@ -182,6 +188,7 @@ public sealed class CardPatternFlowTests
     {
         await RegisterManyAsync("10", 10);
         var odd = await RegisterAsync("AB-1234");
+        _currentUser.MoveTo(WorkstationType.Office); // the admin works at the office (ADR-034)
         _currentUser.SetUser(_admin);
 
         var alerts = (await _patterns.GetAlertsAsync(openOnly: true)).Value;
@@ -202,6 +209,7 @@ public sealed class CardPatternFlowTests
     [Fact]
     public async Task ReviewAlert_NoteTooLong_IsRefused()
     {
+        _currentUser.MoveTo(WorkstationType.Office); // the admin works at the office (ADR-034)
         _currentUser.SetUser(_admin);
 
         (await _patterns.ReviewAlertAsync(1, new string('x', 251))).Error.ShouldBe(Errors.CardPattern.NoteTooLong);
@@ -211,6 +219,7 @@ public sealed class CardPatternFlowTests
     public async Task GetPatterns_ShowsAReadableForm()
     {
         await RegisterManyAsync("10", 10);
+        _currentUser.MoveTo(WorkstationType.Office); // the admin works at the office (ADR-034)
         _currentUser.SetUser(_admin);
 
         var row = (await _patterns.GetPatternsAsync()).Value.ShouldHaveSingleItem();
@@ -225,6 +234,7 @@ public sealed class CardPatternFlowTests
     {
         await RegisterManyAsync("10", 10);
         var holder = _beneficiaries[0];
+        _currentUser.MoveTo(WorkstationType.Office); // the admin works at the office (ADR-034)
         _currentUser.SetUser(_admin);
 
         var result = await _beneficiaries_.UpdateAsync(new UpdateBeneficiaryRequest(

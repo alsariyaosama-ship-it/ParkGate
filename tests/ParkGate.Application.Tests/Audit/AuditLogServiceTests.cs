@@ -10,7 +10,7 @@ namespace ParkGate.Application.Tests.Audit;
 /// <summary>R5.20: the audit trail can be searched and read on screen.</summary>
 public sealed class AuditLogServiceTests
 {
-    private readonly CurrentUserContext _currentUser = new();
+    private readonly CurrentUserContext _currentUser = TestSessions.OnOffice();
     private readonly FakeUnitOfWorkFactory _uowFactory;
     private readonly AuditLogService _sut;
     private readonly User _operator;
@@ -22,7 +22,7 @@ public sealed class AuditLogServiceTests
         typeof(User).GetProperty(nameof(User.Id))!.SetValue(_operator, 1);
         _supervisor = new User("sup1", "المشرف سالم", "hash", UserRole.Supervisor);
         typeof(User).GetProperty(nameof(User.Id))!.SetValue(_supervisor, 2);
-        var desk = new Workstation("DESK-01", "الشباك 1", WorkstationType.Desk);
+        var desk = new Workstation("DESK-01", "الشباك 1", WorkstationType.EntryDesk);
         typeof(Workstation).GetProperty(nameof(Workstation.Id))!.SetValue(desk, 1);
 
         var settings = new FakeAppSettingRepository();

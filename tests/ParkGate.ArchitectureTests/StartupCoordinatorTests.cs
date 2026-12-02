@@ -86,9 +86,12 @@ public sealed class StartupCoordinatorTests
 
     private sealed class FakeAuthService : IAuthService
     {
+        public Task<Result<string>> ConfirmCurrentUserAsync(string password, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Result<string>.Failure(new Error("Fake.NotImplemented")));
+
         public bool IsFirstRun { get; set; }
         public Result<WorkstationDto> WorkstationResult { get; set; } =
-            new WorkstationDto(1, "DESK-01", "DESK-01", WorkstationType.Desk, true, DateTime.UtcNow);
+            new WorkstationDto(1, "DESK-01", "DESK-01", WorkstationType.EntryDesk, true, DateTime.UtcNow);
 
         public Task<bool> IsFirstRunAsync(CancellationToken cancellationToken = default)
         {
@@ -103,7 +106,7 @@ public sealed class StartupCoordinatorTests
         public Task<Result<LoginResponse>> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
         {
             var user = new UserDto(1, "admin", "Admin User", UserRole.Admin, true, false, null);
-            var workstation = new WorkstationDto(1, "DESK-01", "DESK-01", WorkstationType.Desk, true, DateTime.UtcNow);
+            var workstation = new WorkstationDto(1, "DESK-01", "DESK-01", WorkstationType.EntryDesk, true, DateTime.UtcNow);
             return Task.FromResult(Result<LoginResponse>.Success(new LoginResponse(user, workstation, false)));
         }
 

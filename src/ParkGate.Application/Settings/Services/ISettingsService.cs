@@ -6,6 +6,6 @@ namespace ParkGate.Application.Settings.Services;
 public interface ISettingsService
 {
     Task<AppSettingsModel> GetSettingsAsync(CancellationToken cancellationToken = default);
-    Task<Result> UpdateSettingsAsync(UpdateSettingsRequest request, CancellationToken cancellationToken = default);
+    Task<Result> UpdateSettingsAsync(UpdateSettingsRequest request, string? confirmationToken = null, CancellationToken cancellationToken = default);
     void InvalidateCache();
 }

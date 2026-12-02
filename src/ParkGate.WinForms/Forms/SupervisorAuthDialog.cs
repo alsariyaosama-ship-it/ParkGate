@@ -13,37 +13,26 @@ namespace ParkGate.WinForms.Forms;
 public partial class SupervisorAuthDialog : RtlFormBase
 {
     private readonly IAuthService _authService;
-    private readonly ICurrentUser _currentUser;
 
     /// <summary>Single-use approval for the use case (R3.2). The approver is resolved from it, never from an id.</summary>
     public string ApprovalToken { get; private set; } = string.Empty;
     public string SupervisorFullName { get; private set; } = string.Empty;
     public string Reason { get; private set; } = string.Empty;
 
-    public SupervisorAuthDialog(
-        IAuthService authService,
-        ICurrentUser currentUser)
+    public SupervisorAuthDialog(IAuthService authService)
     {
         InitializeComponent();
 
         _authService = authService ?? throw new ArgumentNullException(nameof(authService));
-        _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
 
         InitializeFormText();
         WireEvents();
     }
 
-    public void SetContext(string? defaultReason = null, bool prefillCurrentUserIfSupervisor = true)
+    public void SetContext(string? defaultReason = null)
     {
-        if (prefillCurrentUserIfSupervisor && (_currentUser.IsInRole(UserRole.Supervisor) || _currentUser.IsInRole(UserRole.Admin)))
-        {
-            _txtUsername.Text = _currentUser.UserName ?? string.Empty;
-            _txtPassword.Focus();
-        }
-        else
-        {
-            _txtUsername.Focus();
-        }
+        // ADR-034 rule 2: the supervisor types name and password now; a session left open on a desk gives no hint.
+        _txtUsername.Focus();
 
         if (!string.IsNullOrWhiteSpace(defaultReason))
         {

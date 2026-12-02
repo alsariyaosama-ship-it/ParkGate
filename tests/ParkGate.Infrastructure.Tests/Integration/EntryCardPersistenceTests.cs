@@ -222,7 +222,7 @@ public sealed class EntryCardPersistenceTests : IClassFixture<LocalDbTestFixture
         public int? WorkstationId => id;
         public string MachineName => "TEST";
         public string? DisplayName => "TEST";
-        public WorkstationType? Type => WorkstationType.Desk;
+        public WorkstationType? Type => WorkstationType.EntryDesk;
         public bool IsRegistered => true;
     }
 }

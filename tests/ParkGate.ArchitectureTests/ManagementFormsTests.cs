@@ -403,9 +403,40 @@ public sealed class ManagementFormsTests
     }
 
     [Fact]
+    public void EditWorkstationDialog_TypeList_HasTheThreeWorkstationTypes()
+    {
+        // T11.5 (ADR-034): entry desk, games-ticket desk and office; the F2 gate is not offered.
+        using var dialog = TestUi.Create<EditWorkstationDialog>();
+
+        var types = GetField<ComboBox>(dialog, "_cmbType").Items.Cast<object>()
+            .Select(i => ((WorkstationType)i.GetType().GetProperty("Value")!.GetValue(i)!, i.ToString()))
+            .ToList();
+
+        types.ShouldBe([
+            (WorkstationType.EntryDesk, Strings.Ws_Type_Desk),
+            (WorkstationType.GamesDesk, Strings.Ws_Type_GamesDesk),
+            (WorkstationType.Office, Strings.Ws_Type_Office)]);
+    }
+
+    [Theory]
+    [InlineData(WorkstationType.GamesDesk)]
+    [InlineData(WorkstationType.Office)]
+    public async Task WorkstationsForm_Grid_NamesTheNewTypesInArabic(WorkstationType type)
+    {
+        var ws = new WorkstationDto(1, "PC-1", "PC 1", type, true, DateTime.UtcNow);
+        using var form = TestUi.Create<WorkstationsForm>(new FakeWorkstationService([ws]), new FakeNotifyService());
+
+        await form.LoadWorkstationsAsync();
+
+        var row = GetField<DataGridView>(form, "_gridWorkstations").Rows[0];
+        row.Cells.Cast<DataGridViewCell>().Select(c => c.Value as string)
+            .ShouldContain(type == WorkstationType.Office ? Strings.Ws_Type_Office : Strings.Ws_Type_GamesDesk);
+    }
+
+    [Fact]
     public async Task EditWorkstationDialog_UpdateAndSave_ShouldCallUpdateAsync()
     {
-        var ws = new WorkstationDto(1, "DESK-1", "شباك 1", WorkstationType.Desk, true, DateTime.UtcNow);
+        var ws = new WorkstationDto(1, "DESK-1", "شباك 1", WorkstationType.EntryDesk, true, DateTime.UtcNow);
         var fakeService = new FakeWorkstationService([ws]);
         var fakeNotify = new FakeNotifyService();
 
@@ -426,7 +457,7 @@ public sealed class ManagementFormsTests
     [Fact]
     public async Task WorkstationsForm_LoadAndToggleActive_ShouldWork()
     {
-        var ws = new WorkstationDto(1, "DESK-1", "شباك 1", WorkstationType.Desk, true, DateTime.UtcNow);
+        var ws = new WorkstationDto(1, "DESK-1", "شباك 1", WorkstationType.EntryDesk, true, DateTime.UtcNow);
         var fakeService = new FakeWorkstationService([ws]);
         var fakeNotify = new FakeNotifyService { NextConfirmResult = true };
 
@@ -747,7 +778,7 @@ public sealed class ManagementFormsTests
         public Task<Result<WorkstationDto>> GetByIdAsync(int id, CancellationToken cancellationToken = default)
             => throw new NotImplementedException();
 
-        public Task<Result<WorkstationDto>> UpdateAsync(UpdateWorkstationRequest request, CancellationToken cancellationToken = default)
+        public Task<Result<WorkstationDto>> UpdateAsync(UpdateWorkstationRequest request, string? confirmationToken = null, CancellationToken cancellationToken = default)
         {
             Updated.Add(request);
             var match = _workstations.First(w => w.Id == request.Id);
@@ -787,7 +818,7 @@ public sealed class ManagementFormsTests
         public Task<Result<UserDto>> GetByIdAsync(int id, CancellationToken cancellationToken = default)
             => throw new NotImplementedException();
 
-        public Task<Result<UserDto>> CreateAsync(CreateUserRequest request, CancellationToken cancellationToken = default)
+        public Task<Result<UserDto>> CreateAsync(CreateUserRequest request, string? confirmationToken = null, CancellationToken cancellationToken = default)
         {
             Created.Add(request);
             var created = new UserDto(_users.Count + 1, request.UserName, request.FullName, request.Role, true, false, null);
@@ -795,26 +826,26 @@ public sealed class ManagementFormsTests
             return Task.FromResult(Result<UserDto>.Success(created));
         }
 
-        public Task<Result<UserDto>> UpdateRoleAsync(int id, UserRole newRole, CancellationToken cancellationToken = default)
+        public Task<Result<UserDto>> UpdateRoleAsync(int id, UserRole newRole, string? confirmationToken = null, CancellationToken cancellationToken = default)
         {
             var match = _users.First(u => u.Id == id);
             var updated = match with { Role = newRole };
             return Task.FromResult(Result<UserDto>.Success(updated));
         }
 
-        public Task<Result> ResetPasswordAsync(int id, string temporaryPassword, CancellationToken cancellationToken = default)
+        public Task<Result> ResetPasswordAsync(int id, string temporaryPassword, string? confirmationToken = null, CancellationToken cancellationToken = default)
         {
             ResetPasswords[id] = temporaryPassword;
             return Task.FromResult(Result.Success());
         }
 
-        public Task<Result> DeactivateAsync(int id, CancellationToken cancellationToken = default)
+        public Task<Result> DeactivateAsync(int id, string? confirmationToken = null, CancellationToken cancellationToken = default)
         {
             DeactivatedIds.Add(id);
             return Task.FromResult(Result.Success());
         }
 
-        public Task<Result> ReactivateAsync(int id, CancellationToken cancellationToken = default)
+        public Task<Result> ReactivateAsync(int id, string? confirmationToken = null, CancellationToken cancellationToken = default)
             => Task.FromResult(Result.Success());
     }
 
@@ -830,7 +861,7 @@ public sealed class ManagementFormsTests
         public Task<AppSettingsModel> GetSettingsAsync(CancellationToken cancellationToken = default)
             => Task.FromResult(Current);
 
-        public Task<Result> UpdateSettingsAsync(UpdateSettingsRequest request, CancellationToken cancellationToken = default)
+        public Task<Result> UpdateSettingsAsync(UpdateSettingsRequest request, string? confirmationToken = null, CancellationToken cancellationToken = default)
         {
             Current = new AppSettingsModel(
                 request.DefaultCooldownMinutes,

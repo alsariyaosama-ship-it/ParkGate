@@ -998,7 +998,13 @@
     <value>نوع الشباك:</value>
   </data>
   <data name="Ws_Type_Desk" xml:space="preserve">
-    <value>شباك موظف (Desk)</value>
+    <value>شباك الدخول</value>
+  </data>
+  <data name="Ws_Type_GamesDesk" xml:space="preserve">
+    <value>شباك تذاكر الألعاب</value>
+  </data>
+  <data name="Ws_Type_Office" xml:space="preserve">
+    <value>مكتب الإدارة</value>
   </data>
   <data name="Ws_Type_Gate" xml:space="preserve">
     <value>بوابة إلكترونية (Gate)</value>
@@ -1710,6 +1716,9 @@
   </data>
   <data name="Banner_QrScanFailed" xml:space="preserve">
     <value>تعذّر فحص رمز QR</value>
+  </data>
+  <data name="Banner_GiftRedeemAtGamesDeskOnly" xml:space="preserve">
+    <value>صرف الهدايا في شباك تذاكر الألعاب فقط</value>
   </data>
   <data name="Msg_QrGenerationFailed" xml:space="preserve">
     <value>تعذّر إنتاج الرمز.</value>
@@ -2589,5 +2598,20 @@
   </data>
   <data name="Audit_Field_ClosedAlerts" xml:space="preserve">
     <value>التنبيهات المغلقة</value>
+  </data>
+  <data name="Title_ConfirmPassword" xml:space="preserve">
+    <value>تأكيد كلمة المرور</value>
+  </data>
+  <data name="Label_ConfirmOwnPassword" xml:space="preserve">
+    <value>أدخل كلمة مرورك للمتابعة.</value>
+  </data>
+  <data name="Btn_Confirm" xml:space="preserve">
+    <value>تأكيد</value>
+  </data>
+  <data name="Error_Auth_PasswordConfirmationRequired" xml:space="preserve">
+    <value>يجب إدخال كلمة مرورك مرة أخرى قبل هذا التغيير.</value>
+  </data>
+  <data name="Error_Workstation_CannotChangeOwnType" xml:space="preserve">
+    <value>لا يمكن تغيير نوع هذا الجهاز منه. غيّره من مكتب إدارة آخر، أو يغيّره فني الأنظمة على الخادم.</value>
   </data>
 </root>

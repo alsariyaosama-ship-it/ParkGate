@@ -16,6 +16,11 @@ public interface IAuthService
     /// Use cases accept only the token, so the approver can never be an id chosen by the UI.
     /// </summary>
     Task<Result<SupervisorApprovalDto>> AuthorizeSupervisorAsync(string userName, string password, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Checks the signed-in user's own password again and issues a single-use confirmation token for this workstation
+    /// (ADR-034 rule 4). User, settings and workstation-type changes require it; see <c>PasswordConfirmationStore</c>.
+    /// </summary>
+    Task<Result<string>> ConfirmCurrentUserAsync(string password, CancellationToken cancellationToken = default);
     Task<Result<WorkstationDto>> EnsureWorkstationRegisteredAsync(string? machineName = null, CancellationToken cancellationToken = default);
     void Logout();
 }

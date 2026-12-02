@@ -1,3 +1,4 @@
+using ParkGate.Application.Tests.Common;
 using FluentValidation;
 using FluentValidation.Results;
 using NSubstitute;
@@ -104,9 +105,10 @@ public sealed class InactiveEntityUniquenessTests
             Substitute.For<IPasswordHasher>(),
             _currentUser,
             _currentWorkstation,
-            validator);
+            validator, TestSessions.Confirmations);
 
-        var result = await service.CreateAsync(new CreateUserRequest("inactive.operator", "مستخدم جديد", "Pass@1234", UserRole.Operator));
+        _currentUser.UserId.Returns(1);
+        var result = await service.CreateAsync(new CreateUserRequest("inactive.operator", "مستخدم جديد", "Pass@1234", UserRole.Operator), TestSessions.Confirm(_currentUser, _currentWorkstation));
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe(Errors.User.UsernameAlreadyExistsInactive.Code);

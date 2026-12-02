@@ -16,19 +16,22 @@ public partial class ResetUserPasswordDialog : RtlFormBase
     private readonly IUserService _userService;
     private readonly INotifyService _notifyService;
     private readonly ILogger<ResetUserPasswordDialog> _logger;
+    private readonly IPasswordConfirmer _passwordConfirmer;
 
     private UserDto? _targetUser;
 
     public ResetUserPasswordDialog(
         IUserService userService,
         INotifyService notifyService,
-        ILogger<ResetUserPasswordDialog> logger)
+        ILogger<ResetUserPasswordDialog> logger,
+        IPasswordConfirmer passwordConfirmer)
     {
         InitializeComponent();
 
         _userService = userService ?? throw new ArgumentNullException(nameof(userService));
         _notifyService = notifyService ?? throw new ArgumentNullException(nameof(notifyService));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _passwordConfirmer = passwordConfirmer ?? throw new ArgumentNullException(nameof(passwordConfirmer));
 
         InitializeFormText();
         WireEvents();
@@ -79,11 +82,18 @@ public partial class ResetUserPasswordDialog : RtlFormBase
             return;
         }
 
+        // ADR-034 rule 4: a sensitive office change needs the user's own password again.
+        var confirmation = _passwordConfirmer.Confirm(this);
+        if (confirmation is null)
+        {
+            return;
+        }
+
         using (new BusyScope(this, _btnSave, _btnCancel))
         {
             try
             {
-                var result = await _userService.ResetPasswordAsync(_targetUser.Id, newPassword);
+                var result = await _userService.ResetPasswordAsync(_targetUser.Id, newPassword, confirmation);
                 if (result.IsSuccess)
                 {
                     _notifyService.Info(Strings.Msg_PasswordResetSuccess);

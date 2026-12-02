@@ -57,10 +57,10 @@ public sealed class MainFormTests
     [Fact]
     public void MainForm_ForOperator_ShouldHideAdminAndReportsMenus()
     {
-        var userContext = new CurrentUserContext();
-        userContext.SetUser(1, "operator1", "علي أحمد", UserRole.Operator);
-
         var wsContext = new CurrentWorkstationContext("DESK-01");
+        wsContext.SetWorkstation(1, "DESK-01", "DESK-01", WorkstationType.EntryDesk);
+        var userContext = new CurrentUserContext(wsContext);
+        userContext.SetUser(1, "operator1", "علي أحمد", UserRole.Operator);
 
         using var form = TestUi.Create<MainForm>(userContext, userContext, wsContext);
 
@@ -74,12 +74,12 @@ public sealed class MainFormTests
     }
 
     [Fact]
-    public void MainForm_ForSupervisor_ShouldShowBeneficiariesAndReports_ButHideAdminModules()
+    public void MainForm_ForSupervisorAtTheOffice_ShouldShowBeneficiariesAndReports_ButHideAdminModulesAndDeskWork()
     {
-        var userContext = new CurrentUserContext();
-        userContext.SetUser(2, "super1", "خالد محمود", UserRole.Supervisor);
-
         var wsContext = new CurrentWorkstationContext("DESK-02");
+        wsContext.SetWorkstation(1, "DESK-02", "DESK-02", WorkstationType.Office);
+        var userContext = new CurrentUserContext(wsContext);
+        userContext.SetUser(2, "super1", "خالد محمود", UserRole.Supervisor);
 
         using var form = TestUi.Create<MainForm>(userContext, userContext, wsContext);
 
@@ -90,7 +90,7 @@ public sealed class MainFormTests
         var menuSettings = GetField<ToolStripMenuItem>(form, "_menuSettings");
         var menuReports = GetField<ToolStripMenuItem>(form, "_menuReports");
 
-        menuOperations.Available.ShouldBeTrue();
+        menuOperations.Available.ShouldBeFalse();
         menuManagement.Available.ShouldBeTrue();
         menuBeneficiaries.Available.ShouldBeTrue();
         menuUsers.Available.ShouldBeFalse();
@@ -99,12 +99,12 @@ public sealed class MainFormTests
     }
 
     [Fact]
-    public void MainForm_ForAdmin_ShouldShowAllMenus()
+    public void MainForm_ForAdminAtTheOffice_ShouldShowManagementAndReports_ButNoDeskWork()
     {
-        var userContext = new CurrentUserContext();
-        userContext.SetUser(3, "admin", "أسامة علي", UserRole.Admin);
-
         var wsContext = new CurrentWorkstationContext("ADMIN-PC");
+        wsContext.SetWorkstation(1, "ADMIN-PC", "ADMIN-PC", WorkstationType.Office);
+        var userContext = new CurrentUserContext(wsContext);
+        userContext.SetUser(3, "admin", "أسامة علي", UserRole.Admin);
 
         using var form = TestUi.Create<MainForm>(userContext, userContext, wsContext);
 
@@ -115,7 +115,7 @@ public sealed class MainFormTests
         var menuSettings = GetField<ToolStripMenuItem>(form, "_menuSettings");
         var menuReports = GetField<ToolStripMenuItem>(form, "_menuReports");
 
-        menuOperations.Available.ShouldBeTrue();
+        menuOperations.Available.ShouldBeFalse();
         menuManagement.Available.ShouldBeTrue();
         menuBeneficiaries.Available.ShouldBeTrue();
         menuUsers.Available.ShouldBeTrue();
@@ -129,10 +129,10 @@ public sealed class MainFormTests
     [InlineData(UserRole.Admin, "مدير النظام")]
     public void MainForm_StatusStrip_ShouldDisplayCorrectArabicRole(UserRole role, string expectedRoleArabic)
     {
-        var userContext = new CurrentUserContext();
-        userContext.SetUser(10, "user_test", "طارق فتحي", role);
-
         var wsContext = new CurrentWorkstationContext("GATE-01");
+        wsContext.SetWorkstation(1, "GATE-01", "GATE-01", WorkstationType.EntryDesk);
+        var userContext = new CurrentUserContext(wsContext);
+        userContext.SetUser(10, "user_test", "طارق فتحي", role);
 
         using var form = TestUi.Create<MainForm>(userContext, userContext, wsContext);
 

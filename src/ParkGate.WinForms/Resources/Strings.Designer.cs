@@ -227,6 +227,11 @@ internal class Strings
     internal static string Error_Auth_WorkstationNotFound => GetString(nameof(Error_Auth_WorkstationNotFound));
     internal static string Error_Auth_WorkstationInactive => GetString(nameof(Error_Auth_WorkstationInactive));
     internal static string Error_Auth_SupervisorRequired => GetString(nameof(Error_Auth_SupervisorRequired));
+    internal static string Title_ConfirmPassword => GetString(nameof(Title_ConfirmPassword));
+    internal static string Label_ConfirmOwnPassword => GetString(nameof(Label_ConfirmOwnPassword));
+    internal static string Btn_Confirm => GetString(nameof(Btn_Confirm));
+    internal static string Error_Auth_PasswordConfirmationRequired => GetString(nameof(Error_Auth_PasswordConfirmationRequired));
+    internal static string Error_Workstation_CannotChangeOwnType => GetString(nameof(Error_Workstation_CannotChangeOwnType));
 
     internal static string Val_UserNameRequired => GetString(nameof(Val_UserNameRequired));
     internal static string Val_UserNameTooLong => GetString(nameof(Val_UserNameTooLong));
@@ -439,6 +444,8 @@ internal class Strings
     internal static string Label_Ws_DisplayName => GetString(nameof(Label_Ws_DisplayName));
     internal static string Label_Ws_Type => GetString(nameof(Label_Ws_Type));
     internal static string Ws_Type_Desk => GetString(nameof(Ws_Type_Desk));
+    internal static string Ws_Type_GamesDesk => GetString(nameof(Ws_Type_GamesDesk));
+    internal static string Ws_Type_Office => GetString(nameof(Ws_Type_Office));
     internal static string Ws_Type_Gate => GetString(nameof(Ws_Type_Gate));
     internal static string Msg_ConfirmDeactivateWs => GetString(nameof(Msg_ConfirmDeactivateWs));
     internal static string Msg_ConfirmReactivateWs => GetString(nameof(Msg_ConfirmReactivateWs));
@@ -797,6 +804,7 @@ internal class Strings
     internal static string Banner_AgeCategoriesUnavailable => GetString(nameof(Banner_AgeCategoriesUnavailable));
     internal static string Msg_QrIssueFailed => GetString(nameof(Msg_QrIssueFailed));
     internal static string Banner_QrScanFailed => GetString(nameof(Banner_QrScanFailed));
+    internal static string Banner_GiftRedeemAtGamesDeskOnly => GetString(nameof(Banner_GiftRedeemAtGamesDeskOnly));
     internal static string Msg_QrGenerationFailed => GetString(nameof(Msg_QrGenerationFailed));
     internal static string Msg_QrSaveFailed => GetString(nameof(Msg_QrSaveFailed));
     internal static string Ui_DateTimeDisplay_01 => GetString(nameof(Ui_DateTimeDisplay_01));

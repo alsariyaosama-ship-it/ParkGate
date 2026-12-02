@@ -63,6 +63,17 @@ A Windows desktop application used at the park entrance desk to:
 
 Permissions are enforced in the **Application layer**. Hiding UI elements is a convenience, not the security boundary.
 
+**The workstation decides the screen (F11, ADR-034, BR-34).** A permission is granted only when the role above has it
+**and** the workstation type allows it:
+
+| Workstation type | What any role can do there |
+|---|---|
+| Entry desk («شباك الدخول») | Look up a card, register a new holder, record an entry, today's list, issue a gift. Override, void and gift-before-interval need a supervisor's name and password at that moment. |
+| Games-ticket desk («شباك تذاكر الألعاب») | Redeem gift vouchers only. Voiding a voucher needs a supervisor's name and password. |
+| Office («مكتب الإدارة») | Everything else: holders, QR entry cards, reports, audit trail, organizations, age categories, card patterns, settings, users, workstations, backup. |
+
+An Admin or Supervisor who logs in on a desk works there as an operator, under their own name.
+
 ## 5. Main scenario — check-in at the desk
 
 ### 5.1 Basic flow (holder already registered, eligible)
@@ -139,6 +150,7 @@ Keyboard-first: the whole flow must be possible without a mouse.
 | BR-31 | **Voiding an entry and its gift (owner, 2026-11-19):** a gift rests on the day's entry (BR-30). When the voided entry is the holder's only granted or overridden, non-voided entry of that business date, that day's unredeemed gift vouchers are voided with it, in the same transaction and with the same reason and approver, and the gift interval is recalculated (BR-21). If a gift of that day was **already redeemed**, the entry **cannot be voided** (`CheckIn.GiftAlreadyRedeemed`), with no exception. When another valid entry of that day remains, the gifts are not touched. |
 | BR-32 | **City (optional, F9, Osama 2026-11-22):** a holder may have a city, chosen from the seeded `Cities` list (DATABASE.md §3.18) in its fixed display order, not alphabetical. There is no management screen; the list changes by migration. An inactive city cannot be newly chosen, but a holder that already has it keeps it. The city is not synced to the cloud yet (T9.4). |
 | BR-33 | **Entry receipt (F10, Osama 2026-11-22):** every granted desk entry, including a supervisor override (F9 key), prints an entry receipt silently on the desk's default printer, when the setting `Entry.PrintEntryReceipt` is on (default on; Settings screen). The printed person total is the holder plus the companions whose age category is **not** companion-limit-exempt: infants (seeded «رضيع») are not counted but still appear in the breakdown line. Content, in order: company and park name, organization name, «عدد الأشخاص: N» (largest text), «صاحب البطاقة فقط» or «صاحب البطاقة + n مرافق…» (Arabic number agreement), the breakdown «المرافقون: بالغ 1 · طفل 1 · رضيع 1» (only when there are companions), park-local date and time, desk name and receipt number (`EntryAttempts.ReceiptNo`, a database identity, DATABASE.md §3.4). No holder name, card number or QR (no personal data). It is separate from the gift voucher and the F1 entry card. If printing fails or no printer is installed, the entry stays recorded and the banner adds «تعذّرت طباعة الواصل»; no message box. The receipt number is not synced to the cloud. |
+| BR-34 | **The workstation decides the screen (F11, ADR-034, Osama 2026-12-02):** (1) three workstation types: entry desk (check-in and gift issue), games-ticket desk (gift redemption only), office (everything else); a permission needs the role **and** the workstation type (§4). Gifts are **never** redeemed at an entry desk: no setting, role or override lifts this; a gift QR scanned there shows «صرف الهدايا في شباك تذاكر الألعاب فقط». (2) On a desk every supervisor action (override, void entry, gift before interval, void voucher) asks the supervisor's name and password at that moment, even when a supervisor is logged in. (3) Types change only from the office, and a workstation never changes its own type, so the office cannot demote itself. The first office is the machine where the first Admin is created; an upgraded installation or a lost office is set by IT with `scripts/Set-OfficeWorkstation.sql`; the app never promotes a machine itself. (4) The office locks after 5 idle minutes (fixed); creating a user, changing a role or password, deactivating or reactivating a user (reactivation confirmed by Osama 2026-12-02), saving settings and changing a workstation type ask the user's own password again. (5) An Admin or Supervisor may log in on a desk to cover for an operator and then works as an operator there, under their own name. |
 
 ## 7. Functional requirements
 
@@ -149,8 +161,8 @@ Priority: **M** = MVP, **L** = later in MVP roadmap (Phase 6–8).
 - FR-AUTH-02 (M) If the schema has pending migrations, the app refuses to continue with a clear Arabic message (migrations are applied by deployment, ADR-011).
 - FR-AUTH-03 (M) If no users exist, a first-run wizard creates the first Admin. No default password ships in the repo.
 - FR-AUTH-04 (M) Login with username + password; lockout per BR-18; `MustChangePassword` forces a change after first login or admin reset.
-- FR-AUTH-05 (M) Workstation is identified by machine name and auto-registered on first run; Admin can rename it.
-- FR-AUTH-06 (L) Auto-lock after idle time (setting).
+- FR-AUTH-05 (M) Workstation is identified by machine name and auto-registered on first run as an entry desk; the machine where the first Admin is created is the office. Admin can rename it and change its type from the office (BR-34).
+- FR-AUTH-06 (L) Auto-lock after idle time (setting); the office always locks after 5 idle minutes (BR-34).
 
 ### 7.2 Check-in (FR-CHK)
 - FR-CHK-01 (M) Lookup by card number with normalization and multi-organization disambiguation.

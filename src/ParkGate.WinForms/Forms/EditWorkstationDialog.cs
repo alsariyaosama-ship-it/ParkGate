@@ -18,6 +18,7 @@ public partial class EditWorkstationDialog : RtlFormBase
     private readonly IWorkstationService _workstationService;
     private readonly INotifyService _notifyService;
     private readonly ILogger<EditWorkstationDialog> _logger;
+    private readonly IPasswordConfirmer _passwordConfirmer;
 
     private WorkstationDto? _existingWorkstation;
 
@@ -26,13 +27,15 @@ public partial class EditWorkstationDialog : RtlFormBase
     public EditWorkstationDialog(
         IWorkstationService workstationService,
         INotifyService notifyService,
-        ILogger<EditWorkstationDialog> logger)
+        ILogger<EditWorkstationDialog> logger,
+        IPasswordConfirmer passwordConfirmer)
     {
         InitializeComponent();
 
         _workstationService = workstationService ?? throw new ArgumentNullException(nameof(workstationService));
         _notifyService = notifyService ?? throw new ArgumentNullException(nameof(notifyService));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _passwordConfirmer = passwordConfirmer ?? throw new ArgumentNullException(nameof(passwordConfirmer));
 
         InitializeFormText();
         PopulateTypeCombo();
@@ -53,8 +56,10 @@ public partial class EditWorkstationDialog : RtlFormBase
     private void PopulateTypeCombo()
     {
         _cmbType.Items.Clear();
-        _cmbType.Items.Add(new ComboBoxItem<WorkstationType>(WorkstationType.Desk, Strings.Ws_Type_Desk));
-        _cmbType.Items.Add(new ComboBoxItem<WorkstationType>(WorkstationType.Gate, Strings.Ws_Type_Gate));
+        // ADR-034: the type decides the screen. The F2 gate is not offered until the gate exists.
+        _cmbType.Items.Add(new ComboBoxItem<WorkstationType>(WorkstationType.EntryDesk, Strings.Ws_Type_Desk));
+        _cmbType.Items.Add(new ComboBoxItem<WorkstationType>(WorkstationType.GamesDesk, Strings.Ws_Type_GamesDesk));
+        _cmbType.Items.Add(new ComboBoxItem<WorkstationType>(WorkstationType.Office, Strings.Ws_Type_Office));
         _cmbType.SelectedIndex = 0;
     }
 
@@ -95,14 +100,25 @@ public partial class EditWorkstationDialog : RtlFormBase
             return;
         }
 
-        var selectedType = (_cmbType.SelectedItem as ComboBoxItem<WorkstationType>)?.Value ?? WorkstationType.Desk;
+        var selectedType = (_cmbType.SelectedItem as ComboBoxItem<WorkstationType>)?.Value ?? WorkstationType.EntryDesk;
+
+        // ADR-034 rule 4: changing what a machine is for needs the user's own password again.
+        string? confirmation = null;
+        if (selectedType != _existingWorkstation.Type)
+        {
+            confirmation = _passwordConfirmer.Confirm(this);
+            if (confirmation is null)
+            {
+                return;
+            }
+        }
 
         using (new BusyScope(this, _btnSave, _btnCancel))
         {
             try
             {
                 var request = new UpdateWorkstationRequest(_existingWorkstation.Id, displayName, selectedType);
-                var result = await _workstationService.UpdateAsync(request);
+                var result = await _workstationService.UpdateAsync(request, confirmation);
                 if (result.IsSuccess)
                 {
                     SavedWorkstation = result.Value;

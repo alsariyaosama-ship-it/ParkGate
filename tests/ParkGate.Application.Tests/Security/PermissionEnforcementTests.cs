@@ -40,7 +40,7 @@ public sealed class PermissionEnforcementTests
     private readonly List<AgeCategory> _categories = [];
     private readonly FakeAppSettingRepository _settings = new();
     private readonly FakePasswordHasher _passwordHasher = new();
-    private readonly CurrentUserContext _operatorUser = new();
+    private readonly CurrentUserContext _operatorUser = TestSessions.OnEntryDesk();
     private readonly CurrentWorkstationContext _currentWorkstation = new("GATE-01");
     private readonly FakeUnitOfWorkFactory _uowFactory;
 
@@ -50,7 +50,7 @@ public sealed class PermissionEnforcementTests
         typeof(User).GetProperty(nameof(User.Id))!.SetValue(op, 2);
         _users.Add(op);
 
-        var ws = new Workstation("GATE-01", "Gate Desk", WorkstationType.Desk, isActive: true);
+        var ws = new Workstation("GATE-01", "Gate Desk", WorkstationType.EntryDesk, isActive: true);
         typeof(Workstation).GetProperty(nameof(Workstation.Id))!.SetValue(ws, 1);
         _workstations.Add(ws);
 
@@ -79,7 +79,7 @@ public sealed class PermissionEnforcementTests
             _passwordHasher,
             _operatorUser,
             _currentWorkstation,
-            new CreateUserRequestValidator());
+            new CreateUserRequestValidator(), TestSessions.Confirmations);
 
         var createRes = await sut.CreateAsync(new CreateUserRequest("newuser", "Name", "Pass12345", UserRole.Operator));
         createRes.IsFailure.ShouldBeTrue();
@@ -164,9 +164,9 @@ public sealed class PermissionEnforcementTests
             _uowFactory,
             _operatorUser,
             _currentWorkstation,
-            new UpdateWorkstationRequestValidator());
+            new UpdateWorkstationRequestValidator(), TestSessions.Confirmations);
 
-        var updRes = await sut.UpdateAsync(new UpdateWorkstationRequest(1, "اسم جديد", WorkstationType.Desk));
+        var updRes = await sut.UpdateAsync(new UpdateWorkstationRequest(1, "اسم جديد", WorkstationType.EntryDesk));
         updRes.IsFailure.ShouldBeTrue();
         updRes.Error.Code.ShouldBe(Errors.General.Forbidden.Code);
 
@@ -187,7 +187,7 @@ public sealed class PermissionEnforcementTests
             _uowFactory,
             _operatorUser,
             _currentWorkstation,
-            new UpdateSettingsRequestValidator());
+            new UpdateSettingsRequestValidator(), TestSessions.Confirmations);
 
         var settings = await sut.GetSettingsAsync();
         var updRes = await sut.UpdateSettingsAsync(new UpdateSettingsRequest(

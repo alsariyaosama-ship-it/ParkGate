@@ -122,7 +122,9 @@ public partial class WorkstationsForm : RtlFormBase
         {
             var typeText = ws.Type switch
             {
-                WorkstationType.Desk => Strings.Ws_Type_Desk,
+                WorkstationType.EntryDesk => Strings.Ws_Type_Desk,
+                WorkstationType.GamesDesk => Strings.Ws_Type_GamesDesk,
+                WorkstationType.Office => Strings.Ws_Type_Office,
                 WorkstationType.Gate => Strings.Ws_Type_Gate,
                 _ => ws.Type.ToString()
             };

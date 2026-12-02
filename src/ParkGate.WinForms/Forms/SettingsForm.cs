@@ -17,17 +17,20 @@ public partial class SettingsForm : RtlFormBase
     private readonly ISettingsService _settingsService;
     private readonly INotifyService _notifyService;
     private readonly ILogger<SettingsForm> _logger;
+    private readonly IPasswordConfirmer _passwordConfirmer;
 
     public SettingsForm(
         ISettingsService settingsService,
         INotifyService notifyService,
-        ILogger<SettingsForm> logger)
+        ILogger<SettingsForm> logger,
+        IPasswordConfirmer passwordConfirmer)
     {
         InitializeComponent();
 
         _settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
         _notifyService = notifyService ?? throw new ArgumentNullException(nameof(notifyService));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _passwordConfirmer = passwordConfirmer ?? throw new ArgumentNullException(nameof(passwordConfirmer));
 
         InitializeFormText();
         WireEvents();
@@ -140,11 +143,18 @@ public partial class SettingsForm : RtlFormBase
             SuccessSoundEnabled: _chkSuccessSound.Checked,
             PrintEntryReceipt: _chkPrintEntryReceipt.Checked);
 
+        // ADR-034 rule 4: a sensitive office change needs the user's own password again.
+        var confirmation = _passwordConfirmer.Confirm(this);
+        if (confirmation is null)
+        {
+            return;
+        }
+
         using (new BusyScope(this, _btnSave, _btnReload))
         {
             try
             {
-                var result = await _settingsService.UpdateSettingsAsync(request);
+                var result = await _settingsService.UpdateSettingsAsync(request, confirmation);
                 if (result.IsSuccess)
                 {
                     _notifyService.Info(Strings.Msg_SaveSettingsSuccess);

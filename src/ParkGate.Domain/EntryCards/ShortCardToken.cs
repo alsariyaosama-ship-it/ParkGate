@@ -70,6 +70,9 @@ public static class EntryCardQr
     public static bool LooksLikeToken(string? text) =>
         text is not null && (text.Length == ShortCardToken.DigitLength || text.Length == QrTokenFormat.DigitLength);
 
+    /// <summary>True for a short gift-voucher QR (ADR-033), so an entry desk can send it to the games desk (ADR-034).</summary>
+    public static bool IsGiftVoucherQr(string? text) => ShortCardToken.TryDecode(text, out _, QrPurpose.GiftVoucher);
+
     internal static bool TryNormalizeDigits(string? text, out string digits)
     {
         digits = string.Empty;

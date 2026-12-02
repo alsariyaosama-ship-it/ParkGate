@@ -18,6 +18,7 @@ public sealed class AuthService : IAuthService
     private readonly ICurrentUserSession _currentUserSession;
     private readonly ICurrentWorkstationSession _workstationSession;
     private readonly SupervisorApprovalStore _approvals;
+    private readonly PasswordConfirmationStore _confirmations;
     private readonly IValidator<FirstRunAdminRequest> _firstRunValidator;
     private readonly IValidator<LoginRequest> _loginValidator;
     private readonly IValidator<ChangePasswordRequest> _changePasswordValidator;
@@ -30,9 +31,11 @@ public sealed class AuthService : IAuthService
         IValidator<FirstRunAdminRequest> firstRunValidator,
         IValidator<LoginRequest> loginValidator,
         IValidator<ChangePasswordRequest> changePasswordValidator,
-        SupervisorApprovalStore approvals)
+        SupervisorApprovalStore approvals,
+        PasswordConfirmationStore confirmations)
     {
         _approvals = approvals;
+        _confirmations = confirmations;
         _uowFactory = uowFactory;
         _passwordHasher = passwordHasher;
         _currentUserSession = currentUserSession;
@@ -80,22 +83,45 @@ public sealed class AuthService : IAuthService
             mustChangePassword: false,
             isActive: true);
 
-        // The audit row names the new identity id, so save twice inside one transaction (R6.11).
+        // The audit row names the new identity ids, so save twice inside one transaction (R6.11).
         await uow.BeginTransactionAsync(cancellationToken);
         uow.Users.Add(admin);
+        var office = await PromoteThisMachineToOfficeAsync(uow, cancellationToken);
         await uow.SaveChangesAsync(cancellationToken);
         await uow.AddAuditAsync(
             action: "FirstRunAdminCreated",
             userId: admin.Id,
-            workstationId: _workstationSession.WorkstationId,
+            workstationId: office.Id,
             entityName: nameof(User),
             entityId: admin.Id.ToString(),
+            detailsJson: AuditDetails.ToJson(new { OfficeWorkstation = office.MachineName }),
             cancellationToken: cancellationToken);
 
         await uow.SaveChangesAsync(cancellationToken);
         await uow.CommitAsync(cancellationToken);
 
+        _workstationSession.SetWorkstation(office);
         return admin.ToDto();
+    }
+
+    /// <summary>
+    /// ADR-034 rule 3: the first office is the machine where the first admin is created. This runs only while no user
+    /// exists, so no forgotten session can claim it; a later office is set by IT on the server.
+    /// </summary>
+    private async Task<Workstation> PromoteThisMachineToOfficeAsync(IUnitOfWork uow, CancellationToken cancellationToken)
+    {
+        var machineName = _workstationSession.MachineName.Trim().ToUpperInvariant();
+        var workstation = await uow.Workstations.GetByMachineNameAsync(machineName, cancellationToken);
+        if (workstation is null)
+        {
+            workstation = new Workstation(machineName, machineName, WorkstationType.Office, isActive: true);
+            uow.Workstations.Add(workstation);
+            return workstation;
+        }
+
+        workstation.Update(workstation.DisplayName, WorkstationType.Office);
+        workstation.Activate();
+        return workstation;
     }
 
     public async Task<Result<LoginResponse>> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
@@ -215,7 +241,7 @@ public sealed class AuthService : IAuthService
         var workstation = await uow.Workstations.GetByMachineNameAsync(machineName, cancellationToken);
         if (workstation is null)
         {
-            workstation = new Workstation(machineName, machineName, WorkstationType.Desk, isActive: true);
+            workstation = new Workstation(machineName, machineName, WorkstationType.EntryDesk, isActive: true);
             workstation.RecordHeartbeat(nowUtc);
             uow.Workstations.Add(workstation);
         }
@@ -316,6 +342,28 @@ public sealed class AuthService : IAuthService
         return new SupervisorApprovalDto(token, supervisor.Value.Id, supervisor.Value.FullName);
     }
 
+    public async Task<Result<string>> ConfirmCurrentUserAsync(string password, CancellationToken cancellationToken = default)
+    {
+        if (_currentUserSession.UserId is not int userId)
+        {
+            return Errors.General.Unauthorized;
+        }
+
+        if (string.IsNullOrEmpty(password))
+        {
+            return Errors.Auth.InvalidCredentials;
+        }
+
+        await using var uow = _uowFactory.Create();
+        var user = await uow.Users.GetByIdAsync(userId, cancellationToken);
+        if (user is null || !user.IsActive || !_passwordHasher.VerifyPassword(password, user.PasswordHash, out _))
+        {
+            return Errors.Auth.InvalidCredentials;
+        }
+
+        return _confirmations.Issue(userId, _workstationSession.WorkstationId);
+    }
+
     private async Task<Result<UserDto>> ValidateSupervisorCredentialsAsync(string userName, string password, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(userName) || string.IsNullOrWhiteSpace(password))
@@ -355,7 +403,7 @@ public sealed class AuthService : IAuthService
         var workstation = await uow.Workstations.GetByMachineNameAsync(targetMachine, cancellationToken);
         if (workstation is null)
         {
-            workstation = new Workstation(targetMachine, targetMachine, WorkstationType.Desk, isActive: true);
+            workstation = new Workstation(targetMachine, targetMachine, WorkstationType.EntryDesk, isActive: true);
             workstation.RecordHeartbeat(nowUtc);
             // The audit row names the new identity id, so save twice inside one transaction (R6.11).
             await uow.BeginTransactionAsync(cancellationToken);

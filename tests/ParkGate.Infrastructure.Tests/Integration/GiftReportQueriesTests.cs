@@ -39,8 +39,8 @@ public sealed class GiftReportQueriesTests : IClassFixture<LocalDbTestFixture>
         var ridesUser = new User($"grides_{Guid.NewGuid():N}"[..12], "موظف الألعاب", "hash", UserRole.Operator);
         context.Users.AddRange(deskUser, ridesUser);
 
-        var deskWs = new Workstation($"WS_D_{Guid.NewGuid():N}"[..10], "نقطة البوابة", WorkstationType.Desk);
-        var ridesWs = new Workstation($"WS_R_{Guid.NewGuid():N}"[..10], "شباك الألعاب", WorkstationType.Desk);
+        var deskWs = new Workstation($"WS_D_{Guid.NewGuid():N}"[..10], "نقطة البوابة", WorkstationType.EntryDesk);
+        var ridesWs = new Workstation($"WS_R_{Guid.NewGuid():N}"[..10], "شباك الألعاب", WorkstationType.EntryDesk);
         context.Workstations.AddRange(deskWs, ridesWs);
 
         await context.SaveChangesAsync();

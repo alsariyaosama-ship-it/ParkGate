@@ -18,19 +18,22 @@ public partial class CreateUserDialog : RtlFormBase
     private readonly IUserService _userService;
     private readonly INotifyService _notifyService;
     private readonly ILogger<CreateUserDialog> _logger;
+    private readonly IPasswordConfirmer _passwordConfirmer;
 
     public UserDto? CreatedUser { get; private set; }
 
     public CreateUserDialog(
         IUserService userService,
         INotifyService notifyService,
-        ILogger<CreateUserDialog> logger)
+        ILogger<CreateUserDialog> logger,
+        IPasswordConfirmer passwordConfirmer)
     {
         InitializeComponent();
 
         _userService = userService ?? throw new ArgumentNullException(nameof(userService));
         _notifyService = notifyService ?? throw new ArgumentNullException(nameof(notifyService));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _passwordConfirmer = passwordConfirmer ?? throw new ArgumentNullException(nameof(passwordConfirmer));
 
         InitializeFormText();
         PopulateRolesCombo();
@@ -101,12 +104,19 @@ public partial class CreateUserDialog : RtlFormBase
 
         var role = (_cmbRole.SelectedItem as ComboBoxItem<UserRole>)?.Value ?? UserRole.Operator;
 
+        // ADR-034 rule 4: a sensitive office change needs the user's own password again.
+        var confirmation = _passwordConfirmer.Confirm(this);
+        if (confirmation is null)
+        {
+            return;
+        }
+
         using (new BusyScope(this, _btnSave, _btnCancel))
         {
             try
             {
                 var request = new CreateUserRequest(userName, fullName, password, role);
-                var result = await _userService.CreateAsync(request);
+                var result = await _userService.CreateAsync(request, confirmation);
                 if (result.IsSuccess)
                 {
                     CreatedUser = result.Value;
